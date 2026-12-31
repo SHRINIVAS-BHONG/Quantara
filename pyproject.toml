@@ -1,0 +1,74 @@
+[project]
+name = "quantara"
+version = "1.0.0"
+description = "Separates skill from luck in prediction markets, and proves it out of sample."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+license = { text = "MIT" }
+dependencies = [
+  "duckdb>=1.1",
+  "fastapi>=0.115",
+  "httpx>=0.27",
+  "langchain-core>=0.3",
+  "langchain-openai>=0.2",
+  "langgraph>=0.2.50",
+  "numpy>=2.0",
+  "polars>=1.12",
+  "pyarrow>=17",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "rich>=13.9",
+  "scipy>=1.14",
+  "structlog>=24.4",
+  "typer>=0.13",
+  "tzdata>=2024.2; sys_platform == 'win32'",
+  "uvicorn>=0.32",
+]
+
+[project.scripts]
+quantara = "quantara.cli:app"
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.115",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6.0",
+  "pytest-xdist>=3.6",
+  "ruff>=0.8",
+  "scipy-stubs>=1.14",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quantara"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "ASYNC", "S", "PT"]
+ignore = ["S101", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["quantara", "synthetic"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument", "fastapi.Depends", "fastapi.Query"]
+
+[tool.mypy]
+strict = true
+packages = ["quantara"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["tests"]
+addopts = "-q -n 4 --dist loadgroup"

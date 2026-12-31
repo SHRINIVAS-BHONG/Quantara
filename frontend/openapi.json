@@ -1,0 +1,1330 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Quantara",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summary": {
+      "get": {
+        "summary": "Summary",
+        "operationId": "summary_api_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backtest": {
+      "get": {
+        "summary": "Backtest",
+        "operationId": "backtest_api_backtest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backtest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/consensus": {
+      "get": {
+        "summary": "Consensus",
+        "operationId": "consensus_api_consensus_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consensus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecasters": {
+      "get": {
+        "summary": "Forecasters",
+        "operationId": "forecasters_api_forecasters_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "skill",
+                "profit",
+                "roi",
+                "win_rate",
+                "markets"
+              ],
+              "type": "string",
+              "default": "skill",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "skilled",
+                    "unproven",
+                    "losing"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecasterPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecasters/{username}": {
+      "get": {
+        "summary": "Forecaster",
+        "operationId": "forecaster_api_forecasters__username__get",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Username"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecasterDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/markets": {
+      "get": {
+        "summary": "Markets",
+        "operationId": "markets_api_markets_get",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Signal"
+                  },
+                  "title": "Response Markets Api Markets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/markets/{market_id}": {
+      "get": {
+        "summary": "Market",
+        "operationId": "market_api_markets__market_id__get",
+        "parameters": [
+          {
+            "name": "market_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Market Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ask": {
+      "post": {
+        "summary": "Ask",
+        "description": "Server-sent events: `lookup` and `checking` steps, then one `answer` or `error`.",
+        "operationId": "ask_api_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Backtest": {
+        "properties": {
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/Strategy"
+            },
+            "type": "array",
+            "title": "Strategies"
+          },
+          "everyone": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "fold_edges": {
+            "items": {
+              "$ref": "#/components/schemas/Fold"
+            },
+            "type": "array",
+            "title": "Fold Edges"
+          },
+          "top_fraction": {
+            "type": "number",
+            "title": "Top Fraction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategies",
+          "everyone",
+          "fold_edges",
+          "top_fraction"
+        ],
+        "title": "Backtest"
+      },
+      "CalibrationBin": {
+        "properties": {
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "observed": {
+            "type": "number",
+            "title": "Observed"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price",
+          "observed",
+          "n"
+        ],
+        "title": "CalibrationBin"
+      },
+      "Consensus": {
+        "properties": {
+          "n_predictions": {
+            "type": "integer",
+            "title": "N Predictions"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          },
+          "brier": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Brier"
+          },
+          "gain_vs_market": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "gain_vs_recalibrated": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "calibration": {
+            "items": {
+              "$ref": "#/components/schemas/CalibrationBin"
+            },
+            "type": "array",
+            "title": "Calibration"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n_predictions",
+          "n_markets",
+          "brier",
+          "gain_vs_market",
+          "gain_vs_recalibrated",
+          "calibration"
+        ],
+        "title": "Consensus"
+      },
+      "DomainEdge": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          },
+          "edge": {
+            "type": "number",
+            "title": "Edge"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "n_markets",
+          "edge",
+          "margin"
+        ],
+        "title": "DomainEdge"
+      },
+      "Fold": {
+        "properties": {
+          "cutoff": {
+            "type": "string",
+            "title": "Cutoff"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          },
+          "profit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit"
+          },
+          "everyone": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Everyone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cutoff"
+        ],
+        "title": "Fold"
+      },
+      "ForecasterCard": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "skill_rank": {
+            "type": "integer",
+            "title": "Skill Rank"
+          },
+          "profit_rank": {
+            "type": "integer",
+            "title": "Profit Rank"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "skilled",
+              "unproven",
+              "losing"
+            ],
+            "title": "Verdict"
+          },
+          "edge": {
+            "type": "number",
+            "title": "Edge"
+          },
+          "edge_low": {
+            "type": "number",
+            "title": "Edge Low"
+          },
+          "edge_high": {
+            "type": "number",
+            "title": "Edge High"
+          },
+          "raw_edge": {
+            "type": "number",
+            "title": "Raw Edge"
+          },
+          "q_value": {
+            "type": "number",
+            "title": "Q Value"
+          },
+          "prob_positive": {
+            "type": "number",
+            "title": "Prob Positive"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          },
+          "n_bets": {
+            "type": "integer",
+            "title": "N Bets"
+          },
+          "profit": {
+            "type": "number",
+            "title": "Profit"
+          },
+          "staked": {
+            "type": "number",
+            "title": "Staked"
+          },
+          "roi": {
+            "type": "number",
+            "title": "Roi"
+          },
+          "win_rate": {
+            "type": "number",
+            "title": "Win Rate"
+          },
+          "api_share": {
+            "type": "number",
+            "title": "Api Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name",
+          "skill_rank",
+          "profit_rank",
+          "verdict",
+          "edge",
+          "edge_low",
+          "edge_high",
+          "raw_edge",
+          "q_value",
+          "prob_positive",
+          "n_markets",
+          "n_bets",
+          "profit",
+          "staked",
+          "roi",
+          "win_rate",
+          "api_share"
+        ],
+        "title": "ForecasterCard"
+      },
+      "ForecasterDetail": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "skill_rank": {
+            "type": "integer",
+            "title": "Skill Rank"
+          },
+          "profit_rank": {
+            "type": "integer",
+            "title": "Profit Rank"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "skilled",
+              "unproven",
+              "losing"
+            ],
+            "title": "Verdict"
+          },
+          "edge": {
+            "type": "number",
+            "title": "Edge"
+          },
+          "edge_low": {
+            "type": "number",
+            "title": "Edge Low"
+          },
+          "edge_high": {
+            "type": "number",
+            "title": "Edge High"
+          },
+          "raw_edge": {
+            "type": "number",
+            "title": "Raw Edge"
+          },
+          "q_value": {
+            "type": "number",
+            "title": "Q Value"
+          },
+          "prob_positive": {
+            "type": "number",
+            "title": "Prob Positive"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          },
+          "n_bets": {
+            "type": "integer",
+            "title": "N Bets"
+          },
+          "profit": {
+            "type": "number",
+            "title": "Profit"
+          },
+          "staked": {
+            "type": "number",
+            "title": "Staked"
+          },
+          "roi": {
+            "type": "number",
+            "title": "Roi"
+          },
+          "win_rate": {
+            "type": "number",
+            "title": "Win Rate"
+          },
+          "api_share": {
+            "type": "number",
+            "title": "Api Share"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainEdge"
+            },
+            "type": "array",
+            "title": "Domains"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelinePoint"
+            },
+            "type": "array",
+            "title": "Timeline"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MarketResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name",
+          "skill_rank",
+          "profit_rank",
+          "verdict",
+          "edge",
+          "edge_low",
+          "edge_high",
+          "raw_edge",
+          "q_value",
+          "prob_positive",
+          "n_markets",
+          "n_bets",
+          "profit",
+          "staked",
+          "roi",
+          "win_rate",
+          "api_share",
+          "domains",
+          "timeline",
+          "results"
+        ],
+        "title": "ForecasterDetail"
+      },
+      "ForecasterPage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecasterCard"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "ForecasterPage"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Holder": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "skilled",
+              "unproven",
+              "losing"
+            ],
+            "title": "Verdict"
+          },
+          "edge": {
+            "type": "number",
+            "title": "Edge"
+          },
+          "skill_rank": {
+            "type": "integer",
+            "title": "Skill Rank"
+          },
+          "yes_shares": {
+            "type": "number",
+            "title": "Yes Shares"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NO"
+            ],
+            "title": "Side"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name",
+          "verdict",
+          "edge",
+          "skill_rank",
+          "yes_shares",
+          "side"
+        ],
+        "title": "Holder"
+      },
+      "Interval": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "Interval"
+      },
+      "MarketDetail": {
+        "properties": {
+          "market_id": {
+            "type": "string",
+            "title": "Market Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "close_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close At"
+          },
+          "unique_bettors": {
+            "type": "integer",
+            "title": "Unique Bettors"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "adjusted": {
+            "type": "number",
+            "title": "Adjusted"
+          },
+          "shift": {
+            "type": "number",
+            "title": "Shift"
+          },
+          "n_scored": {
+            "type": "integer",
+            "title": "N Scored"
+          },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/Holder"
+            },
+            "type": "array",
+            "title": "Holders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "market_id",
+          "question",
+          "url",
+          "domain",
+          "close_at",
+          "unique_bettors",
+          "probability",
+          "adjusted",
+          "shift",
+          "n_scored",
+          "holders"
+        ],
+        "title": "MarketDetail"
+      },
+      "MarketResult": {
+        "properties": {
+          "market_id": {
+            "type": "string",
+            "title": "Market Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "resolution": {
+            "type": "string",
+            "title": "Resolution"
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resolved At"
+          },
+          "edge": {
+            "type": "number",
+            "title": "Edge"
+          },
+          "pnl": {
+            "type": "number",
+            "title": "Pnl"
+          },
+          "stake": {
+            "type": "number",
+            "title": "Stake"
+          }
+        },
+        "type": "object",
+        "required": [
+          "market_id",
+          "question",
+          "url",
+          "domain",
+          "resolution",
+          "resolved_at",
+          "edge",
+          "pnl",
+          "stake"
+        ],
+        "title": "MarketResult"
+      },
+      "Question": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "Question"
+      },
+      "Signal": {
+        "properties": {
+          "market_id": {
+            "type": "string",
+            "title": "Market Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "close_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close At"
+          },
+          "unique_bettors": {
+            "type": "integer",
+            "title": "Unique Bettors"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability"
+          },
+          "adjusted": {
+            "type": "number",
+            "title": "Adjusted"
+          },
+          "shift": {
+            "type": "number",
+            "title": "Shift"
+          },
+          "n_scored": {
+            "type": "integer",
+            "title": "N Scored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "market_id",
+          "question",
+          "url",
+          "domain",
+          "close_at",
+          "unique_bettors",
+          "probability",
+          "adjusted",
+          "shift",
+          "n_scored"
+        ],
+        "title": "Signal"
+      },
+      "Strategy": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          },
+          "edge": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "minus_profit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "n_picks": {
+            "type": "integer",
+            "title": "N Picks"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy",
+          "edge",
+          "minus_profit",
+          "n_picks",
+          "n_markets"
+        ],
+        "title": "Strategy"
+      },
+      "Summary": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "history_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "History Start"
+          },
+          "history_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "History End"
+          },
+          "n_bets": {
+            "type": "integer",
+            "title": "N Bets"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          },
+          "n_traders": {
+            "type": "integer",
+            "title": "N Traders"
+          },
+          "n_forecasters": {
+            "type": "integer",
+            "title": "N Forecasters"
+          },
+          "n_skilled": {
+            "type": "integer",
+            "title": "N Skilled"
+          },
+          "n_losing": {
+            "type": "integer",
+            "title": "N Losing"
+          },
+          "n_unproven": {
+            "type": "integer",
+            "title": "N Unproven"
+          },
+          "n_open_markets": {
+            "type": "integer",
+            "title": "N Open Markets"
+          },
+          "population_edge": {
+            "type": "number",
+            "title": "Population Edge"
+          },
+          "population_sd": {
+            "type": "number",
+            "title": "Population Sd"
+          },
+          "placebo_mean": {
+            "type": "number",
+            "title": "Placebo Mean"
+          },
+          "placebo_max": {
+            "type": "integer",
+            "title": "Placebo Max"
+          },
+          "top_decile_size": {
+            "type": "integer",
+            "title": "Top Decile Size"
+          },
+          "top_decile_overlap": {
+            "type": "integer",
+            "title": "Top Decile Overlap"
+          },
+          "min_markets": {
+            "type": "integer",
+            "title": "Min Markets"
+          },
+          "min_lead_hours": {
+            "type": "number",
+            "title": "Min Lead Hours"
+          },
+          "analyst_available": {
+            "type": "boolean",
+            "title": "Analyst Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "history_start",
+          "history_end",
+          "n_bets",
+          "n_markets",
+          "n_traders",
+          "n_forecasters",
+          "n_skilled",
+          "n_losing",
+          "n_unproven",
+          "n_open_markets",
+          "population_edge",
+          "population_sd",
+          "placebo_mean",
+          "placebo_max",
+          "top_decile_size",
+          "top_decile_overlap",
+          "min_markets",
+          "min_lead_hours",
+          "analyst_available"
+        ],
+        "title": "Summary"
+      },
+      "TimelinePoint": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "n_markets": {
+            "type": "integer",
+            "title": "N Markets"
+          },
+          "edge_to_date": {
+            "type": "number",
+            "title": "Edge To Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "n_markets",
+          "edge_to_date"
+        ],
+        "title": "TimelinePoint"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

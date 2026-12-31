@@ -1,0 +1,4 @@
+* text=auto eol=lf
+uv.lock linguist-generated
+frontend/package-lock.json linguist-generated
+frontend/src/schema.d.ts linguist-generated
