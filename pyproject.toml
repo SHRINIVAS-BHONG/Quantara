@@ -1,7 +1,7 @@
 [project]
 name = "quantara"
-version = "1.0.0"
-description = "Separates skill from luck in prediction markets, and proves it out of sample."
+version = "3.0.0"
+description = "Finds the cheapest way out of commission-paying mutual fund plans, from an investor's own statement."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 license = { text = "MIT" }
@@ -9,9 +9,6 @@ dependencies = [
   "duckdb>=1.1",
   "fastapi>=0.115",
   "httpx>=0.27",
-  "langchain-core>=0.3",
-  "langchain-openai>=0.2",
-  "langgraph>=0.2.50",
   "numpy>=2.0",
   "polars>=1.12",
   "pyarrow>=17",
@@ -56,7 +53,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "ASYNC", "S", "PT"]
 ignore = ["S101", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["quantara", "synthetic"]
+known-first-party = ["planner_reference", "quantara", "synthetic"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["typer.Option", "typer.Argument", "fastapi.Depends", "fastapi.Query"]

@@ -1,27 +1,27 @@
-"""Does the ranking predict anything? A walk-forward test against simpler rankings.
+"""Does choosing funds by their past work? A walk-forward test on every fund that ever existed.
 
-At each cutoff, forecasters are ranked using only markets already resolved. The top of each
-ranking is then scored on bets placed after the cutoff. Nothing from the future is visible.
+At the end of each year, funds are ranked inside their category using only earlier returns, exactly
+as rating sites and apps do. The top fifth of each category is then held for twelve months. A fund
+that closes during the year earns its category's average from then on, as if the money had moved to
+a typical fund. Results are measured against picking at random from the same categories.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 
 import numpy as np
-import polars as pl
 from numpy.typing import NDArray
 
-from quantara.analytics.facts import user_market_facts
+from quantara.analytics.blend import fit_all
 from quantara.analytics.skill import estimate
 
-STRATEGIES = {
-    "skill": "edge",
-    "profit": "profit",
-    "roi": "roi",
-    "win_rate": "win_rate",
-    "volume": "staked",
-}
-TOP_FRACTION = 0.10
+Array = NDArray[np.float64]
+
+HISTORY = 36
+HOLD = 12
+MIN_PEERS = 10
+TOP = 0.2
+STRATEGIES = ("return_1y", "return_3y", "skill", "steady")
 
 
 @dataclass(frozen=True)
@@ -34,119 +34,164 @@ class Interval:
 @dataclass(frozen=True)
 class StrategyResult:
     strategy: str
-    edge: Interval
-    minus_profit: Interval | None
+    over_peers: Interval  # Next-year return minus the average fund in the same category.
+    over_index: Interval  # Next-year return minus each fund's own index mix.
+    years_won: int
+    n_years: int
     n_picks: int
-    n_markets: int
+
+
+@dataclass(frozen=True)
+class Persistence:
+    """Where funds in the top quarter over three years stood in the three years after."""
+
+    n: int
+    top: float
+    second: float
+    third: float
+    bottom: float
+    closed: float
 
 
 @dataclass(frozen=True)
 class BacktestResult:
-    cutoffs: list[datetime]
+    years: list[str]
     strategies: list[StrategyResult]
-    everyone: Interval
-    fold_edges: list[dict[str, float | str | None]]
-    top_fraction: float
+    everyone_over_index: Interval
+    by_year: list[dict[str, float | str]]
+    persistence: Persistence
+    n_funds: int
+    n_closed: int
+    survivor_bias: Interval  # How much better the past looks if closed funds are left out.
 
 
-def cutoffs_between(start: datetime, end: datetime, step_days: int = 60) -> list[datetime]:
-    """Cutoffs after a warm-up of history, leaving a full test window before the end."""
-    out, at = [], start + timedelta(days=180)
-    while at + timedelta(days=step_days) <= end:
-        out.append(at)
-        at += timedelta(days=step_days)
-    return out
+def _compound(returns: Array) -> Array:
+    return np.asarray(np.prod(1 + returns, axis=0) - 1, dtype=np.float64)
 
 
-def _ratio_bootstrap(
-    sums: NDArray[np.float64], counts: NDArray[np.float64], draws: NDArray[np.int64]
-) -> NDArray[np.float64]:
-    """Mean per pick in each resample; `draws` holds how often each market was drawn."""
-    total = draws @ counts
-    means = np.full(len(draws), np.nan)
-    np.divide(draws @ sums, total, out=means, where=total > 0)
-    return means
+def _hold(future: Array, group: NDArray[np.str_]) -> Array:
+    """Return over the holding period, replacing months after a closure with the peer average."""
+    filled = future.copy()
+    for g in np.unique(group):
+        columns = np.flatnonzero(group == g)
+        block = filled[:, columns]
+        alive = np.isfinite(block).sum(axis=1)
+        everyone = np.nansum(future, axis=1) / np.maximum(np.isfinite(future).sum(axis=1), 1)
+        peers = np.where(alive > 0, np.nansum(block, axis=1) / np.maximum(alive, 1), everyone)
+        filled[:, columns] = np.where(np.isfinite(block), block, peers[:, None])
+    return _compound(filled)
 
 
-def _interval(value: float, samples: NDArray[np.float64]) -> Interval:
-    low, high = np.nanpercentile(samples, [2.5, 97.5])
-    return Interval(value, float(low), float(high))
+def _year_interval(yearly: Sequence[float], seed: int = 0, resamples: int = 5000) -> Interval:
+    """Years are the independent unit: funds in one year share one market."""
+    values = np.asarray(yearly, dtype=np.float64)
+    rng = np.random.default_rng(seed)
+    means = values[rng.integers(0, len(values), (resamples, len(values)))].mean(axis=1)
+    low, high = np.percentile(means, [2.5, 97.5])
+    return Interval(float(values.mean()), float(low), float(high))
 
 
 def walk_forward(
-    bets: pl.DataFrame,
-    cutoffs: list[datetime],
-    *,
-    min_markets: int,
-    step_days: int = 60,
-    resamples: int = 2000,
-    seed: int = 0,
+    returns: Array, group: NDArray[np.str_], passive: Array, months: Sequence[str]
 ) -> BacktestResult:
-    picks: list[pl.DataFrame] = []
-    for cutoff in cutoffs:
-        scored, _ = estimate(
-            user_market_facts(bets.filter(pl.col("resolved_at") < cutoff)), min_markets
-        )
-        end = cutoff + timedelta(days=step_days)
-        test = user_market_facts(
-            bets.filter(pl.col("created_at") >= cutoff, pl.col("created_at") < end)
-        ).select("user_id", "market_id", "edge")
-        # Rank only people who kept betting: following someone who left is not an option.
-        eligible = scored.join(test, on="user_id", how="semi")
-        top = max(1, round(eligible.height * TOP_FRACTION))
-        groups = {
-            name: eligible.sort(column, "user_id", descending=[True, False]).head(top)["user_id"]
-            for name, column in STRATEGIES.items()
-        } | {"everyone": eligible["user_id"]}
-        for name, users in groups.items():
-            chosen = test.filter(pl.col("user_id").is_in(users.implode()))
-            picks.append(
-                chosen.with_columns(pl.lit(name).alias("strategy"), pl.lit(cutoff).alias("cutoff"))
-            )
+    """`returns` is months by funds and must include funds that have closed."""
+    peers: dict[str, list[float]] = {s: [] for s in STRATEGIES}
+    index: dict[str, list[float]] = {s: [] for s in (*STRATEGIES, "everyone")}
+    picks = dict.fromkeys(STRATEGIES, 0)
+    years: list[str] = []
+    seen: set[int] = set()
+    still_open = np.isfinite(returns[-1])
+    flattery: list[float] = []
 
-    allpicks = pl.concat(picks)
-    # Resample markets, not picks: people who bet on the same market win or lose together.
-    markets = allpicks["market_id"].unique().sort()
-    rng = np.random.default_rng(seed)
-    draws = rng.multinomial(len(markets), np.full(len(markets), 1 / len(markets)), size=resamples)
+    for t in range(HISTORY, len(months) - HOLD + 1):
+        if not months[t - 1].endswith("-12"):
+            continue
+        past, future = returns[t - HISTORY : t], returns[t : t + HOLD]
+        eligible = np.isfinite(past).all(axis=0)
+        for g in np.unique(group):
+            if (eligible & (group == g)).sum() < MIN_PEERS:
+                eligible &= group != g
+        ids = np.flatnonzero(eligible)
+        # Only index funds that could have been bought at the time.
+        bought = np.isfinite(passive[t - HISTORY : t + HOLD]).all(axis=0)
+        if not len(ids) or not bought.any():
+            continue
+        market = passive[:, bought]
+        past, future, g_now = past[:, ids], future[:, ids], group[ids]
+        weights, excess, _ = fit_all(past, market[t - HISTORY : t], HISTORY)
+        scores: dict[str, Array] = {
+            "return_1y": _compound(past[-12:]),
+            "return_3y": _compound(past),
+            "skill": estimate(excess).t,
+            "steady": -past.std(axis=0),
+        }
+        held = _hold(future, g_now)
+        mix = _compound(market[t : t + HOLD] @ weights.T)
+        peer_mean = np.zeros(len(ids))
+        for g in np.unique(g_now):
+            peer_mean[g_now == g] = held[g_now == g].mean()
 
-    def summarise(name: str) -> tuple[Interval, NDArray[np.float64], pl.DataFrame]:
-        mine = allpicks.filter(pl.col("strategy") == name)
-        agg = (
-            markets.to_frame()
-            .join(
-                mine.group_by("market_id").agg(pl.col("edge").sum(), pl.len().alias("n")),
-                on="market_id", how="left", maintain_order="left",
-            )
-            .fill_null(0)
-        )  # fmt: skip
-        samples = _ratio_bootstrap(
-            agg["edge"].to_numpy(), agg["n"].to_numpy().astype(np.float64), draws
-        )
-        value = mine["edge"].mean()
-        assert isinstance(value, float)
-        return _interval(value, samples), samples, mine
+        years.append(months[t][:4])
+        seen.update(ids.tolist())
+        index["everyone"].append(float((held - mix).mean()))
+        flattery.append(float(held[still_open[ids]].mean() - held.mean()))
+        for name, score in scores.items():
+            chosen = np.zeros(len(ids), dtype=bool)
+            for g in np.unique(g_now):
+                members = np.flatnonzero(g_now == g)
+                k = max(1, round(len(members) * TOP))
+                chosen[members[np.argsort(-score[members], kind="stable")[:k]]] = True
+            peers[name].append(float((held - peer_mean)[chosen].mean()))
+            index[name].append(float((held - mix)[chosen].mean()))
+            picks[name] += int(chosen.sum())
 
-    profit, profit_samples, _ = summarise("profit")
-    results = []
-    for name in STRATEGIES:
-        edge, samples, mine = summarise(name)
-        versus = (
-            None
-            if name == "profit"
-            else _interval(edge.value - profit.value, samples - profit_samples)
-        )
-        results.append(
-            StrategyResult(name, edge, versus, mine.height, mine["market_id"].n_unique())
-        )
-
-    folds = (
-        allpicks.group_by("cutoff", "strategy")
-        .agg(pl.col("edge").mean())
-        .pivot(on="strategy", index="cutoff", values="edge")
-        .sort("cutoff")
-        .with_columns(pl.col("cutoff").dt.strftime("%Y-%m-%d"))
-    )
+    if not years:
+        raise RuntimeError("Not enough history to test anything. Ingest a longer period.")
     return BacktestResult(
-        cutoffs, results, summarise("everyone")[0], folds.to_dicts(), TOP_FRACTION
+        years,
+        [
+            StrategyResult(
+                s,
+                _year_interval(peers[s]),
+                _year_interval(index[s]),
+                sum(v > 0 for v in peers[s]),
+                len(years),
+                picks[s],
+            )
+            for s in STRATEGIES
+        ],
+        _year_interval(index["everyone"]),
+        [{"year": y} | {s: peers[s][i] for s in STRATEGIES} for i, y in enumerate(years)],
+        _persistence(returns, group, months),
+        len(seen),
+        sum(not still_open[i] for i in seen),
+        _year_interval(flattery),
     )
+
+
+def _persistence(returns: Array, group: NDArray[np.str_], months: Sequence[str]) -> Persistence:
+    """Uses back-to-back three-year periods, so no return is counted twice as an outcome."""
+    outcome: list[int] = []
+    starts = [
+        t
+        for t in range(HISTORY, len(months) - HISTORY + 1)
+        if months[t - 1].endswith("-12") and (len(months) - t) // 12 % 3 == 0
+    ]
+    for t in starts:
+        past, future = returns[t - HISTORY : t], returns[t : t + HISTORY]
+        eligible = np.isfinite(past).all(axis=0)
+        for g in np.unique(group):
+            members = np.flatnonzero(eligible & (group == g))
+            if len(members) < MIN_PEERS:
+                continue
+            before = _compound(past[:, members])
+            winners = np.argsort(-before, kind="stable")[: max(1, round(len(members) / 4))]
+            alive = np.isfinite(future[:, members]).all(axis=0)
+            after = _compound(future[:, members[alive]])
+            rank = np.full(len(members), -1)
+            order = np.argsort(np.argsort(-after, kind="stable"), kind="stable")
+            rank[alive] = np.minimum(order * 4 // max(len(after), 1), 3)
+            outcome += rank[winners].tolist()
+    found = np.asarray(outcome)
+    share = [float((found == k).mean()) if len(found) else float("nan") for k in (0, 1, 2, 3, -1)]
+    return Persistence(len(found), *share)

@@ -38,15 +38,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/backtest": {
+    "/api/evidence": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Backtest */
-        get: operations["backtest_api_backtest_get"];
+        /** Evidence */
+        get: operations["evidence_api_evidence_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -55,15 +55,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/consensus": {
+    "/api/funds": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Consensus */
-        get: operations["consensus_api_consensus_get"];
+        /** Funds */
+        get: operations["funds_api_funds_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -72,15 +72,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/forecasters": {
+    "/api/funds/{fund_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Forecasters */
-        get: operations["forecasters_api_forecasters_get"];
+        /** Fund */
+        get: operations["fund_api_funds__fund_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -89,71 +89,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/forecasters/{username}": {
+    "/api/plans": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Forecaster */
-        get: operations["forecaster_api_forecasters__username__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/markets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Markets */
-        get: operations["markets_api_markets_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/markets/{market_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Market */
-        get: operations["market_api_markets__market_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
-         * Ask
-         * @description Server-sent events: `lookup` and `checking` steps, then one `answer` or `error`.
+         * Plans
+         * @description Everything the browser needs to read a statement and plan from it, on its own.
          */
-        post: operations["ask_api_ask_post"];
+        get: operations["plans_api_plans_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -166,184 +115,203 @@ export interface components {
     schemas: {
         /** Backtest */
         Backtest: {
+            /** Years */
+            years: string[];
             /** Strategies */
-            strategies: components["schemas"]["Strategy"][];
-            everyone: components["schemas"]["Interval"];
-            /** Fold Edges */
-            fold_edges: components["schemas"]["Fold"][];
-            /** Top Fraction */
-            top_fraction: number;
+            strategies: components["schemas"]["StrategyResult"][];
+            everyone_over_index: components["schemas"]["Interval"];
+            /** By Year */
+            by_year: components["schemas"]["YearResult"][];
+            persistence: components["schemas"]["Persistence"];
+            /** N Funds */
+            n_funds: number;
+            /** N Closed */
+            n_closed: number;
+            survivor_bias: components["schemas"]["Interval"];
         };
-        /** CalibrationBin */
-        CalibrationBin: {
-            /** Price */
-            price: number;
-            /** Observed */
-            observed: number;
-            /** N */
-            n: number;
+        /** CategoryRow */
+        CategoryRow: {
+            /** Category */
+            category: string;
+            /** N Funds */
+            n_funds: number;
+            /** Commission */
+            commission: number | null;
+            /** Direct Edge */
+            direct_edge: number | null;
+            /** Regular Edge */
+            regular_edge: number | null;
+            /** Direct Ahead */
+            direct_ahead: number;
+            /** Regular Ahead */
+            regular_ahead: number;
         };
-        /** Consensus */
-        Consensus: {
-            /** N Predictions */
-            n_predictions: number;
-            /** N Markets */
-            n_markets: number;
-            /** Brier */
-            brier: {
-                [key: string]: number;
-            };
-            gain_vs_market: components["schemas"]["Interval"];
-            gain_vs_recalibrated: components["schemas"]["Interval"];
-            /** Calibration */
-            calibration: components["schemas"]["CalibrationBin"][];
+        /** Commission */
+        Commission: {
+            /** Median */
+            median: number;
+            /**
+             * Low
+             * @description 5th percentile across funds
+             */
+            low: number;
+            /**
+             * High
+             * @description 95th percentile across funds
+             */
+            high: number;
+            /** N Funds */
+            n_funds: number;
+            /** N Regular Cheaper */
+            n_regular_cheaper: number;
         };
-        /** DomainEdge */
-        DomainEdge: {
-            /** Domain */
-            domain: string;
-            /** N Markets */
-            n_markets: number;
-            /** Edge */
-            edge: number;
-            /** Margin */
-            margin: number | null;
+        /** Evidence */
+        Evidence: {
+            backtest: components["schemas"]["Backtest"];
+            /** Sensitivity */
+            sensitivity: components["schemas"]["SensitivityRow"][];
+            /** Categories */
+            categories: components["schemas"]["CategoryRow"][];
         };
-        /** Fold */
-        Fold: {
-            /** Cutoff */
-            cutoff: string;
-            /** Skill */
-            skill?: number | null;
-            /** Profit */
-            profit?: number | null;
-            /** Everyone */
-            everyone?: number | null;
+        /** Example */
+        Example: {
+            /** Monthly */
+            monthly: number;
+            /** Years */
+            years: number;
+            /** Growth */
+            growth: number;
+            /** Invested */
+            invested: number;
+            /** Direct */
+            direct: number;
+            /** Regular */
+            regular: number;
+            /** Lost */
+            lost: number;
         };
-        /** ForecasterCard */
-        ForecasterCard: {
-            /** Username */
-            username: string;
+        /** FundCard */
+        FundCard: {
+            /** Fund Id */
+            fund_id: number;
             /** Name */
             name: string;
-            /** Skill Rank */
-            skill_rank: number;
-            /** Profit Rank */
-            profit_rank: number;
+            /** House */
+            house: string;
+            /** Category */
+            category: string;
+            /** Alive */
+            alive: boolean;
+            /** First Month */
+            first_month: string;
+            /** Last Month */
+            last_month: string;
+            /** Has Direct */
+            has_direct: boolean;
+            /** Has Regular */
+            has_regular: boolean;
             /**
-             * Verdict
-             * @enum {string}
+             * Commission
+             * @description Yearly cost of the Regular plan. 0.01 is 1%.
              */
-            verdict: "skilled" | "unproven" | "losing";
-            /** Edge */
-            edge: number;
-            /** Edge Low */
-            edge_low: number;
-            /** Edge High */
-            edge_high: number;
-            /** Raw Edge */
-            raw_edge: number;
-            /** Q Value */
-            q_value: number;
-            /** Prob Positive */
-            prob_positive: number;
-            /** N Markets */
-            n_markets: number;
-            /** N Bets */
-            n_bets: number;
-            /** Profit */
-            profit: number;
-            /** Staked */
-            staked: number;
-            /** Roi */
-            roi: number;
-            /** Win Rate */
-            win_rate: number;
-            /** Api Share */
-            api_share: number;
+            commission: number | null;
+            /** Direct Edge */
+            direct_edge: number | null;
+            /** Direct Low */
+            direct_low: number | null;
+            /** Direct High */
+            direct_high: number | null;
+            /** Direct Verdict */
+            direct_verdict: ("ahead" | "behind" | "unproven") | null;
+            /** Regular Edge */
+            regular_edge: number | null;
+            /** Regular Low */
+            regular_low: number | null;
+            /** Regular High */
+            regular_high: number | null;
+            /** Regular Verdict */
+            regular_verdict: ("ahead" | "behind" | "unproven") | null;
         };
-        /** ForecasterDetail */
-        ForecasterDetail: {
-            /** Username */
-            username: string;
+        /** FundDetail */
+        FundDetail: {
+            /** Fund Id */
+            fund_id: number;
             /** Name */
             name: string;
-            /** Skill Rank */
-            skill_rank: number;
-            /** Profit Rank */
-            profit_rank: number;
+            /** House */
+            house: string;
+            /** Category */
+            category: string;
+            /** Alive */
+            alive: boolean;
+            /** First Month */
+            first_month: string;
+            /** Last Month */
+            last_month: string;
+            /** Has Direct */
+            has_direct: boolean;
+            /** Has Regular */
+            has_regular: boolean;
             /**
-             * Verdict
-             * @enum {string}
+             * Commission
+             * @description Yearly cost of the Regular plan. 0.01 is 1%.
              */
-            verdict: "skilled" | "unproven" | "losing";
-            /** Edge */
-            edge: number;
-            /** Edge Low */
-            edge_low: number;
-            /** Edge High */
-            edge_high: number;
-            /** Raw Edge */
-            raw_edge: number;
-            /** Q Value */
-            q_value: number;
-            /** Prob Positive */
-            prob_positive: number;
-            /** N Markets */
-            n_markets: number;
-            /** N Bets */
-            n_bets: number;
-            /** Profit */
-            profit: number;
-            /** Staked */
-            staked: number;
-            /** Roi */
-            roi: number;
-            /** Win Rate */
-            win_rate: number;
-            /** Api Share */
-            api_share: number;
-            /** Domains */
-            domains: components["schemas"]["DomainEdge"][];
-            /** Timeline */
-            timeline: components["schemas"]["TimelinePoint"][];
-            /** Results */
-            results: components["schemas"]["MarketResult"][];
+            commission: number | null;
+            /** Direct Edge */
+            direct_edge: number | null;
+            /** Direct Low */
+            direct_low: number | null;
+            /** Direct High */
+            direct_high: number | null;
+            /** Direct Verdict */
+            direct_verdict: ("ahead" | "behind" | "unproven") | null;
+            /** Regular Edge */
+            regular_edge: number | null;
+            /** Regular Low */
+            regular_low: number | null;
+            /** Regular High */
+            regular_high: number | null;
+            /** Regular Verdict */
+            regular_verdict: ("ahead" | "behind" | "unproven") | null;
+            /** R2 */
+            r2: number | null;
+            /** Direct Q */
+            direct_q: number | null;
+            /** Regular Q */
+            regular_q: number | null;
+            /** Direct Months */
+            direct_months: number | null;
+            /** Regular Months */
+            regular_months: number | null;
+            /** Returns */
+            returns: components["schemas"]["PeriodReturn"][];
+            /** Mix */
+            mix: components["schemas"]["MixPart"][];
+            /** Growth */
+            growth: components["schemas"]["GrowthPoint"][];
         };
-        /** ForecasterPage */
-        ForecasterPage: {
+        /** FundPage */
+        FundPage: {
+            /** Items */
+            items: components["schemas"]["FundCard"][];
             /** Total */
             total: number;
-            /** Items */
-            items: components["schemas"]["ForecasterCard"][];
+        };
+        /** GrowthPoint */
+        GrowthPoint: {
+            /** Month */
+            month: string;
+            /** Regular */
+            regular: number | null;
+            /** Direct */
+            direct: number | null;
+            /** Mix */
+            mix: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /** Holder */
-        Holder: {
-            /** Username */
-            username: string;
-            /** Name */
-            name: string;
-            /**
-             * Verdict
-             * @enum {string}
-             */
-            verdict: "skilled" | "unproven" | "losing";
-            /** Edge */
-            edge: number;
-            /** Skill Rank */
-            skill_rank: number;
-            /** Yes Shares */
-            yes_shares: number;
-            /**
-             * Side
-             * @enum {string}
-             */
-            side: "YES" | "NO";
         };
         /** Interval */
         Interval: {
@@ -354,151 +322,164 @@ export interface components {
             /** High */
             high: number;
         };
-        /** MarketDetail */
-        MarketDetail: {
-            /** Market Id */
-            market_id: string;
-            /** Question */
-            question: string;
-            /** Url */
-            url: string;
-            /** Domain */
-            domain: string;
-            /** Close At */
-            close_at: string | null;
-            /** Unique Bettors */
-            unique_bettors: number;
-            /** Probability */
-            probability: number;
-            /** Adjusted */
-            adjusted: number;
-            /** Shift */
-            shift: number;
-            /** N Scored */
-            n_scored: number;
-            /** Holders */
-            holders: components["schemas"]["Holder"][];
+        /** MixPart */
+        MixPart: {
+            /** Label */
+            label: string;
+            /** Weight */
+            weight: number;
         };
-        /** MarketResult */
-        MarketResult: {
-            /** Market Id */
-            market_id: string;
-            /** Question */
-            question: string;
-            /** Url */
-            url: string;
-            /** Domain */
-            domain: string;
-            /** Resolution */
-            resolution: string;
+        /** PeriodReturn */
+        PeriodReturn: {
+            /** Years */
+            years: number;
+            /** Direct */
+            direct: number | null;
+            /** Regular */
+            regular: number | null;
+            /** Mix */
+            mix: number | null;
+        };
+        /** Persistence */
+        Persistence: {
+            /** N */
+            n: number;
+            /** Top */
+            top: number;
+            /** Second */
+            second: number;
+            /** Third */
+            third: number;
+            /** Bottom */
+            bottom: number;
+            /** Closed */
+            closed: number;
+        };
+        /** PlanOnStatement */
+        PlanOnStatement: {
+            /** Isin */
+            isin: string;
             /**
-             * Resolved At
-             * Format: date-time
+             * Plan
+             * @enum {string}
              */
-            resolved_at: string;
-            /** Edge */
-            edge: number;
-            /** Pnl */
-            pnl: number;
-            /** Stake */
-            stake: number;
+            plan: "regular" | "direct";
+            /** Option */
+            option: ("growth" | "payout") | null;
+            /** Price */
+            price: number;
+            /** Priced On */
+            priced_on: string;
+            /**
+             * Price 2018
+             * @description Price on 31 January 2018, if it existed then
+             */
+            price_2018: number | null;
         };
-        /** Question */
-        Question: {
-            /** Question */
-            question: string;
+        /** PlanTally */
+        PlanTally: {
+            /** Judged */
+            judged: number;
+            /** Ahead */
+            ahead: number;
+            /** Behind */
+            behind: number;
+            /** Unproven */
+            unproven: number;
+            average_edge: components["schemas"]["Interval"];
+            /** Luck Runs */
+            luck_runs: number;
+            /** Ahead By Luck */
+            ahead_by_luck: number;
+            /** Chance Of Any By Luck */
+            chance_of_any_by_luck: number;
+            /** Strong */
+            strong: number;
+            /** Strong By Luck */
+            strong_by_luck: number;
         };
-        /** Signal */
-        Signal: {
-            /** Market Id */
-            market_id: string;
-            /** Question */
-            question: string;
-            /** Url */
-            url: string;
-            /** Domain */
-            domain: string;
-            /** Close At */
-            close_at: string | null;
-            /** Unique Bettors */
-            unique_bettors: number;
-            /** Probability */
-            probability: number;
-            /** Adjusted */
-            adjusted: number;
-            /** Shift */
-            shift: number;
-            /** N Scored */
-            n_scored: number;
+        /** PlannedFund */
+        PlannedFund: {
+            /** Fund Id */
+            fund_id: number;
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Commission */
+            commission: number | null;
+            /** Taxed As Equity */
+            taxed_as_equity: boolean;
+            /** Plans */
+            plans: components["schemas"]["PlanOnStatement"][];
         };
-        /** Strategy */
-        Strategy: {
-            /** Strategy */
-            strategy: string;
-            edge: components["schemas"]["Interval"];
-            minus_profit: components["schemas"]["Interval"] | null;
+        /** Plans */
+        Plans: {
+            direct: components["schemas"]["PlanTally"];
+            regular: components["schemas"]["PlanTally"];
+        };
+        /** Quality */
+        Quality: {
+            /** Unlabelled Plans */
+            unlabelled_plans: number;
+            /** Price Breaks */
+            price_breaks: number;
+            /** Twin Clashes */
+            twin_clashes: number;
+            /** Mislabelled */
+            mislabelled: string[];
+        };
+        /** SensitivityRow */
+        SensitivityRow: {
+            /** Setting */
+            setting: string;
+            /** Direct Funds */
+            direct_funds: number;
+            /** Direct Ahead */
+            direct_ahead: number;
+            /** Regular Funds */
+            regular_funds: number;
+            /** Regular Ahead */
+            regular_ahead: number;
+        };
+        /** StrategyResult */
+        StrategyResult: {
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "return_1y" | "return_3y" | "skill" | "steady";
+            over_peers: components["schemas"]["Interval"];
+            over_index: components["schemas"]["Interval"];
+            /** Years Won */
+            years_won: number;
+            /** N Years */
+            n_years: number;
             /** N Picks */
             n_picks: number;
-            /** N Markets */
-            n_markets: number;
         };
         /** Summary */
         Summary: {
             /** Version */
             version: string;
-            /**
-             * History Start
-             * Format: date-time
-             */
+            /** As Of */
+            as_of: string;
+            /** History Start */
             history_start: string;
-            /**
-             * History End
-             * Format: date-time
-             */
-            history_end: string;
-            /** N Bets */
-            n_bets: number;
-            /** N Markets */
-            n_markets: number;
-            /** N Traders */
-            n_traders: number;
-            /** N Forecasters */
-            n_forecasters: number;
-            /** N Skilled */
-            n_skilled: number;
-            /** N Losing */
-            n_losing: number;
-            /** N Unproven */
-            n_unproven: number;
-            /** N Open Markets */
-            n_open_markets: number;
-            /** Population Edge */
-            population_edge: number;
-            /** Population Sd */
-            population_sd: number;
-            /** Placebo Mean */
-            placebo_mean: number;
-            /** Placebo Max */
-            placebo_max: number;
-            /** Top Decile Size */
-            top_decile_size: number;
-            /** Top Decile Overlap */
-            top_decile_overlap: number;
-            /** Min Markets */
-            min_markets: number;
-            /** Min Lead Hours */
-            min_lead_hours: number;
-            /** Analyst Available */
-            analyst_available: boolean;
-        };
-        /** TimelinePoint */
-        TimelinePoint: {
-            /** Month */
-            month: string;
-            /** N Markets */
-            n_markets: number;
-            /** Edge To Date */
-            edge_to_date: number;
+            /** N Months */
+            n_months: number;
+            /** N Prices */
+            n_prices: number;
+            /** N Funds */
+            n_funds: number;
+            /** N Open */
+            n_open: number;
+            /** N Closed */
+            n_closed: number;
+            commission: components["schemas"]["Commission"];
+            example: components["schemas"]["Example"];
+            plans: components["schemas"]["Plans"];
+            quality: components["schemas"]["Quality"];
         };
         /** ValidationError */
         ValidationError: {
@@ -512,6 +493,19 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** YearResult */
+        YearResult: {
+            /** Year */
+            year: string;
+            /** Return 1Y */
+            return_1y: number;
+            /** Return 3Y */
+            return_3y: number;
+            /** Skill */
+            skill: number;
+            /** Steady */
+            steady: number;
         };
     };
     responses: never;
@@ -564,7 +558,7 @@ export interface operations {
             };
         };
     };
-    backtest_api_backtest_get: {
+    evidence_api_evidence_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -579,37 +573,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Backtest"];
+                    "application/json": components["schemas"]["Evidence"];
                 };
             };
         };
     };
-    consensus_api_consensus_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Consensus"];
-                };
-            };
-        };
-    };
-    forecasters_api_forecasters_get: {
+    funds_api_funds_get: {
         parameters: {
             query?: {
-                sort?: "skill" | "profit" | "roi" | "win_rate" | "markets";
-                verdict?: ("skilled" | "unproven" | "losing") | null;
                 search?: string | null;
+                category?: string | null;
+                status?: "open" | "closed" | "all";
+                ids?: number[] | null;
+                sort?: "name" | "commission" | "evidence";
                 limit?: number;
                 offset?: number;
             };
@@ -625,7 +601,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForecasterPage"];
+                    "application/json": components["schemas"]["FundPage"];
                 };
             };
             /** @description Validation Error */
@@ -639,12 +615,12 @@ export interface operations {
             };
         };
     };
-    forecaster_api_forecasters__username__get: {
+    fund_api_funds__fund_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                username: string;
+                fund_id: number;
             };
             cookie?: never;
         };
@@ -656,7 +632,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForecasterDetail"];
+                    "application/json": components["schemas"]["FundDetail"];
                 };
             };
             /** @description Validation Error */
@@ -670,13 +646,9 @@ export interface operations {
             };
         };
     };
-    markets_api_markets_get: {
+    plans_api_plans_get: {
         parameters: {
-            query?: {
-                search?: string | null;
-                domain?: string | null;
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -689,80 +661,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Signal"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    market_api_markets__market_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                market_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    ask_api_ask_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Question"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["PlannedFund"][];
                 };
             };
         };

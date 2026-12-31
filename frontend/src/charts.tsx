@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Interval } from "./api";
-import { cents, ticks } from "./format";
+import { signed, ticks } from "./format";
 
 export type Domain = [low: number, high: number];
 
-/** One scale for a set of intervals, always including zero, the line between skill and luck. */
+/** One scale for a set of intervals, always including zero, where a fund only matches its index mix. */
 export function domainOf(intervals: Interval[]): Domain {
   const low = Math.min(0, ...intervals.map((i) => i.low));
   const high = Math.max(0, ...intervals.map((i) => i.high));
@@ -27,9 +27,9 @@ export function Whisker({ interval, domain, label, conclusive }: {
   const [open, setOpen] = useState(false);
   const { value, low, high } = interval;
   const clear = conclusive ?? (low > 0 || high < 0);
-  const color = clear ? "var(--series-1)" : "var(--muted-mark)";
+  const color = clear ? "var(--direct)" : "var(--muted-mark)";
   const x = (v: number) => `${place(v, domain)}%`;
-  const text = `${cents(value)}, 95% range ${cents(low)} to ${cents(high)}`;
+  const text = `${signed(value)}, 95% range ${signed(low)} to ${signed(high)}`;
   return (
     <div
       className="chart"
@@ -44,11 +44,11 @@ export function Whisker({ interval, domain, label, conclusive }: {
       <svg height="38" aria-hidden>
         <line x1={x(0)} x2={x(0)} y1="0" y2="38" stroke="var(--axis)" />
         <line x1={x(low)} x2={x(high)} y1="19" y2="19" stroke={color} strokeWidth="2" strokeLinecap="round" />
-        <circle cx={x(value)} cy="19" r={open ? 6 : 5} fill={color} stroke="var(--surface)" strokeWidth="2" />
+        <circle cx={x(value)} cy="19" r={open ? 7 : 5} fill={color} stroke="var(--surface)" strokeWidth="2" />
       </svg>
       {open && (
         <div className="tip" style={{ left: x(value), top: -20, transform: "translateX(-50%)" }}>
-          <strong>{cents(value)}</strong> <span className="dim">95% range {cents(low)} to {cents(high)}</span>
+          <strong>{signed(value)}</strong> <span className="dim">95% range {signed(low)} to {signed(high)}</span>
         </div>
       )}
     </div>
@@ -61,7 +61,7 @@ export function WhiskerAxis({ domain }: { domain: Domain }) {
       <svg height="18">
         {ticks(...domain, 4).map((t) => (
           <text key={t} x={`${place(t, domain)}%`} y="13" textAnchor="middle">
-            {cents(t, 0)}
+            {signed(t, 0)}
           </text>
         ))}
       </svg>
@@ -69,7 +69,16 @@ export function WhiskerAxis({ domain }: { domain: Domain }) {
   );
 }
 
-function useWidth() {
+/** A box beside a point: on its right, else on its left, and never outside the chart it belongs to. */
+export function Tip({ x, clear = 12, width, style, children }: { x: number; clear?: number; width: number; style?: CSSProperties; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState(0);
+  useLayoutEffect(() => setOwn(ref.current?.offsetWidth ?? 0));
+  const left = x + clear + own <= width ? x + clear : x - clear - own;
+  return <div ref={ref} className="tip" aria-live="polite" style={{ left: Math.max(0, Math.min(left, width - own)), ...style }}>{children}</div>;
+}
+
+export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   useEffect(() => {
@@ -85,37 +94,61 @@ export interface Series {
   name: string;
   color: string;
   values: (number | null)[];
+  /** Drawn quietly, behind the line the chart is about. */
+  quiet?: boolean;
+  /** Written after the line's last point. */
+  end?: string;
 }
 
-const M = { top: 12, right: 16, bottom: 26, left: 52 };
+const M = { top: 20, right: 16, bottom: 28, left: 72 };
 
-export function LineChart({ labels, series, format, title, height = 240 }: {
+/**
+ * Lines over time. `gap` shades what lies between the first two, for when the difference is the story.
+ * With `onRead` the page shows the values itself, and no box follows the pointer.
+ */
+export function LineChart({ labels, series, format, say = format, title, height = 260, gap = false, zero, onRead }: {
   labels: string[];
   series: Series[];
   format: (v: number) => string;
+  say?: (v: number) => string;
   title: string;
   height?: number;
+  gap?: boolean;
+  /** What the zero line stands for. */
+  zero?: string;
+  onRead?: (at: number | null) => void;
 }) {
   const { ref, width } = useWidth();
-  const [at, setAt] = useState<number | null>(null);
+  const [pointed, setAt] = useState<number | null>(null);
+  // The years can shrink while the pointer rests on one that is no longer there.
+  const at = pointed === null ? null : Math.min(pointed, labels.length - 1);
+  const read = (i: number | null) => {
+    setAt(i);
+    onRead?.(i);
+  };
+  const last = labels.length - 1;
   const all = series.flatMap((s) => s.values).filter((v) => v !== null);
   const [low, high] = [Math.min(0, ...all), Math.max(0, ...all)];
   const pad = (high - low || 0.01) * 0.08;
   const domain: Domain = [low < 0 ? low - pad : 0, high + pad];
-  const inner = width - M.left - M.right;
-  const x = (i: number) => M.left + (labels.length > 1 ? (i / (labels.length - 1)) * inner : inner / 2);
+  // A value written after the last point gets its own room there, where no line can cross it.
+  const right = series.some((s) => s.end) ? 92 : M.right;
+  const inner = width - M.left - right;
+  const x = (i: number) => M.left + (last ? (i / last) * inner : inner / 2);
   const y = (v: number) => height - M.bottom - (place(v, domain) / 100) * (height - M.top - M.bottom);
-  const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(inner / 90))));
+  const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(inner / 84))));
+  const [upper, lower] = series;
+  const quietFirst = [...series].sort((a, b) => Number(b.quiet ?? false) - Number(a.quiet ?? false));
 
   const move = (clientX: number) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
-    const i = Math.round(((clientX - box.left - M.left) / inner) * (labels.length - 1));
-    setAt(Math.max(0, Math.min(labels.length - 1, i || 0)));
+    const i = Math.round(((clientX - box.left - M.left) / inner) * last);
+    read(Math.max(0, Math.min(last, i || 0)));
   };
 
   return (
-    <>
+    <div>
       {series.length > 1 && (
         <div className="key">
           {series.map((s) => (
@@ -125,54 +158,71 @@ export function LineChart({ labels, series, format, title, height = 240 }: {
       )}
       <div
         ref={ref}
-        className="chart"
+        className="chart lines-chart"
         tabIndex={0}
         role="group"
         aria-label={`${title}. Use the arrow keys to read values.`}
         onPointerMove={(e) => move(e.clientX)}
-        onPointerLeave={() => setAt(null)}
-        onBlur={() => setAt(null)}
+        onPointerLeave={() => read(null)}
+        onBlur={() => read(null)}
         onKeyDown={(e) => {
           const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
           if (!step) return;
           e.preventDefault();
-          setAt((i) => Math.max(0, Math.min(labels.length - 1, (i ?? labels.length - 1) + step)));
+          read(Math.max(0, Math.min(last, (at ?? last) + step)));
         }}
       >
         <svg height={height} aria-hidden>
           {ticks(...domain, 4).map((t) => (
             <g key={t}>
-              <line x1={M.left} x2={width - M.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--axis)" : "var(--line)"} />
-              <text x={M.left - 8} y={y(t) + 4} textAnchor="end">{format(t)}</text>
+              <line x1={M.left} x2={width - right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--axis)" : "var(--line)"} />
+              <text x={M.left - 10} y={y(t) + 4} textAnchor="end">{format(t)}</text>
             </g>
           ))}
+          {zero && <text x={width - right} y={y(0) + (low < 0 ? 16 : -8)} textAnchor="end">{zero}</text>}
           {labels.map((label, i) => i % every === 0 && (
-            <text key={label} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : "middle"}>{label}</text>
+            <text key={label} x={x(i)} y={height - 6} textAnchor={i === 0 && last ? "start" : x(i) > width - 34 ? "end" : "middle"}>{label}</text>
           ))}
+          {gap && upper && lower && <path className="gap" d={between(upper.values, lower.values, x, y)} fill="var(--regular)" />}
           {at !== null && <line x1={x(at)} x2={x(at)} y1={M.top} y2={height - M.bottom} stroke="var(--axis)" />}
-          {series.map((s) => (
-            <g key={s.name}>
-              <path d={path(s.values, x, y)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-              {at !== null && s.values[at] != null && (
-                <circle cx={x(at)} cy={y(s.values[at])} r="5" fill={s.color} stroke="var(--surface)" strokeWidth="2" />
-              )}
-            </g>
-          ))}
+          {quietFirst.map((s) => {
+            const value = s.values[at ?? last];
+            return (
+              <g key={s.name} opacity={s.quiet ? 0.75 : 1}>
+                <path className="line" pathLength="1" d={path(s.values, x, y)} fill="none" stroke={s.color} strokeWidth={s.quiet ? 2 : 3} strokeLinejoin="round" strokeLinecap="round" />
+                {value != null && (at !== null || !s.quiet) && (
+                  <circle cx={x(at ?? last)} cy={y(value)} r={at === null ? 4 : 5} fill={s.color} stroke="var(--surface)" strokeWidth={at === null ? 0 : 2} />
+                )}
+                {s.end && at === null && value != null && (
+                  <text className="end" x={x(last) + 12} y={y(value) + 5}>{s.end}</text>
+                )}
+              </g>
+            );
+          })}
         </svg>
-        {at !== null && (
-          <div className="tip" aria-live="polite" style={{ top: 0, ...(x(at) > width / 2 ? { right: width - x(at) + 12 } : { left: x(at) + 12 }) }}>
+        {at !== null && !onRead && (
+          <Tip x={x(at)} width={width} style={{ top: 0 }}>
             <div className="dim">{labels[at]}</div>
             {series.map((s) => (
-              <div key={s.name}>
-                <strong>{s.values[at] != null ? format(s.values[at]) : "no data"}</strong>{" "}
+              <div key={s.name} className="tip-row">
+                <i style={{ background: s.color }} />
+                <strong>{s.values[at] != null ? say(s.values[at]) : "no data"}</strong>
                 <span className="dim">{s.name}</span>
               </div>
             ))}
-          </div>
+          </Tip>
         )}
       </div>
-    </>
+    </div>
   );
+}
+
+/** The area enclosed by two lines, wherever both have a value. */
+function between(a: (number | null)[], b: (number | null)[], x: (i: number) => number, y: (v: number) => number): string {
+  const both = a.flatMap((v, i) => (v != null && b[i] != null ? [i] : []));
+  if (both.length < 2) return "";
+  const point = (i: number, v: number) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+  return `M${both.map((i) => point(i, a[i]!)).join("L")}L${both.reverse().map((i) => point(i, b[i]!)).join("L")}Z`;
 }
 
 function path(values: (number | null)[], x: (i: number) => number, y: (v: number) => number) {
@@ -188,46 +238,6 @@ function path(values: (number | null)[], x: (i: number) => number, y: (v: number
       return step;
     })
     .join("");
-}
-
-/** Forecast probability against how often it happened. On the diagonal, prices mean what they say. */
-export function Calibration({ bins }: { bins: { price: number; observed: number; n: number }[] }) {
-  const [at, setAt] = useState<number | null>(null);
-  const size = 300;
-  const [l, b] = [40, 36];
-  const x = (p: number) => l + p * (size - l - 10);
-  const y = (p: number) => size - b - p * (size - b - 10);
-  const active = at === null ? undefined : bins[at];
-  return (
-    <div className="chart" style={{ maxWidth: size }}>
-      <svg viewBox={`0 0 ${size} ${size}`} role="group" aria-label="Market price against how often the event happened">
-        {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-          <g key={t}>
-            <line x1={x(0)} x2={x(1)} y1={y(t)} y2={y(t)} stroke="var(--line)" />
-            <text x={l - 8} y={y(t) + 4} textAnchor="end">{t * 100}%</text>
-            <text x={x(t)} y={size - b + 17} textAnchor="middle">{t * 100}%</text>
-          </g>
-        ))}
-        <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="var(--ink-2)" strokeWidth="1.5" strokeDasharray="6 4" />
-        <text x={x(0.5)} y={size - 3} textAnchor="middle">Market price</text>
-        {bins.map((bin, i) => (
-          <g key={bin.price} tabIndex={0} role="img"
-            aria-label={`Price ${(bin.price * 100).toFixed(0)}%, happened ${(bin.observed * 100).toFixed(0)}% of ${bin.n}`}
-            onPointerEnter={() => setAt(i)} onPointerLeave={() => setAt(null)}
-            onFocus={() => setAt(i)} onBlur={() => setAt(null)}>
-            <circle cx={x(bin.price)} cy={y(bin.observed)} r="13" fill="transparent" />
-            <circle cx={x(bin.price)} cy={y(bin.observed)} r={at === i ? 6 : 5} fill="var(--series-1)" stroke="var(--surface)" strokeWidth="2" />
-          </g>
-        ))}
-      </svg>
-      {active && (
-        <div className="tip" style={{ left: 48, top: 0 }}>
-          <strong>{(active.observed * 100).toFixed(0)}%</strong>{" "}
-          <span className="dim">happened at a price of {(active.price * 100).toFixed(0)}% ({active.n} forecasts)</span>
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function TableView({ head, rows }: { head: string[]; rows: ReactNode[][] }) {

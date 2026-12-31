@@ -39,15 +39,16 @@ class ApiClient:
         self,
         base_url: str,
         *,
-        per_minute: int = 440,
-        max_concurrency: int = 16,
+        per_minute: int = 60,
+        max_concurrency: int = 4,
+        timeout: float = 90.0,
         max_attempts: int = 5,
         backoff: float = 0.5,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._http = httpx.AsyncClient(
             base_url=base_url,
-            timeout=httpx.Timeout(30.0, connect=10.0),
+            timeout=httpx.Timeout(timeout, connect=20.0),
             limits=httpx.Limits(max_connections=max_concurrency),
             headers={"User-Agent": "quantara/1.0"},
             transport=transport,
@@ -64,7 +65,7 @@ class ApiClient:
     async def __aexit__(self, *_: object) -> None:
         await self._http.aclose()
 
-    async def get(self, path: str, **params: Any) -> Any:
+    async def get(self, path: str, **params: Any) -> httpx.Response:
         query = {k: v for k, v in params.items() if v is not None}
         for attempt in range(1, self._max_attempts + 1):
             retry_after: float | None = None
@@ -75,7 +76,7 @@ class ApiClient:
                     response = await self._http.get(path, params=query)
                 if response.status_code not in RETRYABLE:
                     response.raise_for_status()
-                    return response.json()
+                    return response
                 reason = str(response.status_code)
                 header = response.headers.get("Retry-After", "")
                 retry_after = float(header) if header.isdigit() else None

@@ -1,79 +1,123 @@
 # Quantara
 
-**Who is actually good at predicting the future, and who just got lucky?**
+**You are paying commission on your mutual funds every year. This works out how to stop, with the least tax.**
 
-Prediction market leaderboards rank people by profit. Profit grows with bet size, rewards backing
-favourites, and among thousands of traders some will be lucky for months. Quantara scores people by
-how much better their bets were than the market price, says how sure it is, and tests its own
-rankings on bets placed later.
+Most Indian mutual funds come in two versions. The *Regular* plan pays a yearly commission to whoever sold
+it. The *Direct* plan holds the same shares under the same manager and does not. Moving from one to the
+other counts as a sale, so people who know about the commission still put it off for fear of the tax.
 
-It runs on real bets from [Manifold](https://manifold.markets), a play-money prediction market with
-a public API. No API key is needed.
+Drop in your account statement and Quantara tells you which units to switch, in which folio, and when.
+The statement is read in your browser and never uploaded. Turn off your Wi-Fi once the page has loaded and
+it still works.
 
-## Results
+![₹10 lakh in the two plans of one real fund ended ₹13.3 lakh apart](docs/landing.png)
 
-> **Pending.** The first full run on real data is in progress. Measured results will go here,
-> whether or not they favour the method.
+## What you get
 
-## What it does
+- **A plan you can weigh.** Three ways to switch, the tax each one costs, and how far ahead you would be in
+  any year you sell. Change the years or the growth and it all moves.
+- **A list you can act on.** Units to copy into the fund house's form, how much of the year's tax-free
+  allowance each step uses, calendar reminders for the dates that matter, and a sheet to print.
+- **A reason for every unit.** Each purchase is drawn in the order it has to be sold, with the part
+  that is taxable gain filled in.
 
-- **Scores forecasters** with empirical-Bayes shrinkage, errors clustered by resolution day, and
-  false discovery control, giving each a verdict: skilled, unproven or losing.
-- **Tests itself** with a walk-forward backtest against rankings by profit, return, win rate and
-  stake, plus a placebo test on real data with the skill removed.
-- **Compares skilled people's positions with open market prices**, and reports whether doing so has
-  improved forecasts in the past.
-- **Answers questions** through a LangGraph analyst. Every number in its answer is checked against
-  the data it looked up.
+![A switch plan made from the sample statement](docs/plan.png)
 
-[How the method works](docs/METHODOLOGY.md) · [Architecture and decisions](docs/ARCHITECTURE.md)
+## Why it needs working out
+
+Switch everything today and you may pay lakhs in tax. Wait, and the commission keeps running. The best
+answer depends on when each unit was bought, on ₹1.25 lakh of gains being tax-free each year, on lock-ins,
+and on a rule that the oldest units in a folio always go first.
+
+For the sample investor above, with ₹51 lakh in three Regular plans and ten years to go:
+
+| | Tax to switch | Better off by, after all tax |
+|---|---|---|
+| Switch everything as soon as possible | ₹3.6 lakh | ₹1.8 lakh |
+| **Only what is tax-free each year** (suggested) | **None** | **₹3.0 lakh** |
+| Pay some tax now, the rest tax-free each year | ₹2.8 lakh | ₹3.9 lakh |
+
+The last row ends highest, but it means paying ₹2.8 lakh now for about ₹84,000 more in ten years, if the
+growth arrives. Quantara shows that choice and does not push it.
+
+## Does the planner get it right?
+
+It is graded against a separate program that finds the exact best plan by integer optimisation. On 200
+made-up portfolios of up to three funds:
+
+| Plan | Share of the best possible benefit | Tax paid, all 200 together |
+|---|---|---|
+| Best plan the planner finds | 99.8% | ₹75 lakh |
+| **Plan it suggests** | **95.5%** | **₹30 lakh** |
+| Switch everything as soon as possible | 71.2% | ₹1.41 crore |
+
+It has never claimed more than the exact best. Switching everything at once left 13 of the 200 worse off
+than doing nothing.
+
+## What the commission costs
+
+Measured from 1.2 million official month-end prices published by [AMFI](https://www.amfiindia.com), covering
+April 2006 to November 2026 and including 229 equity funds that no longer exist.
+
+| Question | Answer |
+|---|---|
+| What does a Regular plan cost? | **1.24% a year** for the typical fund (0.63% to 1.72% for the middle 90%) |
+| Is it ever the better deal? | **No.** Regular returned less in all 531 funds that could be compared |
+| Do managers earn it back? | **Not provably.** 0 of 331 Regular plans beat their mix of index funds by more than luck |
+
+The Evidence page shows every test behind these answers, including the ones that weaken them.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and Node 22 or later.
+You need [uv](https://docs.astral.sh/uv/) and Node 22. There are no accounts and no API keys.
 
 ```bash
 uv sync
-npm --prefix frontend ci
-npm --prefix frontend run build
-
-uv run quantara ingest   # two years of bets; rate-limited, so allow about 45 minutes
-uv run quantara build    # score, backtest and publish
+npm --prefix frontend ci && npm --prefix frontend run build
+uv run quantara ingest   # about 250 small files from AMFI, a few minutes; safe to interrupt
+uv run quantara build    # under a minute
 uv run quantara serve    # http://127.0.0.1:8000
 ```
 
-You can interrupt `ingest` and run it again; it continues where it stopped. For a quicker first look,
-set `QUANTARA_SINCE` to a later date, but leave at least a year for the backtest.
+Or with Docker: `docker compose run --rm refresh`, then `docker compose up web`.
 
-With Docker:
+No statement to hand? **Try a sample** uses a made-up investor with real funds and real prices.
 
-```bash
-docker compose run --rm refresh   # ingest and build
-docker compose up web             # http://127.0.0.1:8000
-```
+## How it works
 
-The analyst is optional. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`.
+1. **Read the statement.** CAMS and KFintech send one PDF covering every fund house. Its layout is rebuilt
+   from the position of each word. Each fund's units are then added up row by row, and a fund whose total
+   does not match the balance printed on the statement is left out, with the reason.
+2. **Rebuild the tax position.** What you paid for each unit still held, oldest first, with stamp duty, the
+   31 January 2018 price rule and the three-year ELSS lock-in.
+3. **Measure the commission.** The yearly gap between the two plans' returns. Nothing is estimated.
+4. **Plan.** Search over how much tax to accept in each tax year, and within that, switch the units that
+   stop the most commission per rupee of tax.
 
-## Develop
+The method and its limits are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Design decisions are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-```bash
-uv run pytest
-uv run ruff check src tests
-uv run mypy
-npm --prefix frontend test
-npm --prefix frontend run dev     # with `quantara serve` running
-```
+**Stack:** TypeScript, React 19, pdf.js, Python 3.12, polars, NumPy, SciPy, DuckDB, FastAPI, Docker.
 
-After changing the API, regenerate the dashboard's types:
+## Development
 
 ```bash
-uv run quantara openapi > frontend/openapi.json
-npm --prefix frontend run types
+uv run pytest                   # builds a small fake fund industry with known answers and checks them
+uv run ruff check src tests scripts && uv run mypy
+npm --prefix frontend test      # includes the 200 graded portfolios
 ```
+
+After changing the API: `uv run quantara openapi > frontend/openapi.json && npm --prefix frontend run types`.
+After a Budget: update `frontend/src/tax.ts` and the rates in `tests/planner_reference.py`, then run
+`uv run python tests/planner_reference.py`.
 
 ## Limits
 
-Manifold uses play money, so results may not carry over to real-money markets. The backtest shows
-whether skill persists, not what copying someone would earn. This is not financial advice.
+- The reader has been tested on generated statements in the CAMS and KFintech layout, not yet on a wide
+  range of real ones. If the units do not add up it says so instead of guessing.
+- It covers open Indian equity funds. Debt funds and funds that invest abroad are taxed differently and are
+  listed but not planned.
+- Tax rates are those for 2026-27, without the surcharge on incomes above ₹50 lakh.
 
-MIT licensed.
+This is arithmetic, not financial or tax advice. Price data belongs to AMFI and is downloaded by each user,
+not redistributed here. Quantara is not affiliated with AMFI, CAMS, KFintech or any fund house.

@@ -20,7 +20,7 @@ def _configure() -> None:
 
 @app.command()
 def ingest() -> None:
-    """Download new markets and bets. Safe to interrupt and re-run."""
+    """Download official month-end prices that are not on disk yet. Safe to interrupt."""
     from quantara.ingest.pipeline import run
 
     typer.echo(asyncio.run(run(get_settings())))
@@ -28,7 +28,7 @@ def ingest() -> None:
 
 @app.command()
 def build() -> None:
-    """Score forecasters, run the backtests and publish a new snapshot."""
+    """Measure costs and skill, run the backtests and publish a new snapshot."""
     from quantara.analytics.build import build as run_build
 
     typer.echo(run_build(get_settings()))
@@ -40,20 +40,6 @@ def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     import uvicorn
 
     uvicorn.run("quantara.api.app:create_app", factory=True, host=host, port=port)
-
-
-@app.command()
-def ask(question: str) -> None:
-    """Ask the analyst a question about the current snapshot."""
-    from quantara.agent.graph import Analyst
-    from quantara.warehouse.snapshot import Snapshot
-
-    settings = get_settings()
-    analyst = Analyst.from_settings(settings, Snapshot(settings.snapshot_dir))
-    answer = asyncio.run(analyst.ask(question))
-    typer.echo(answer.text)
-    if answer.unverified:
-        typer.echo(f"\nNot found in the data: {', '.join(answer.unverified)}", err=True)
 
 
 @app.command()

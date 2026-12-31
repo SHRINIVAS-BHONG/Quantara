@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Quantara",
-    "version": "1.0.0"
+    "version": "3.0.0"
   },
   "paths": {
     "/healthz": {
@@ -45,17 +45,17 @@
         }
       }
     },
-    "/api/backtest": {
+    "/api/evidence": {
       "get": {
-        "summary": "Backtest",
-        "operationId": "backtest_api_backtest_get",
+        "summary": "Evidence",
+        "operationId": "evidence_api_evidence_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Backtest"
+                  "$ref": "#/components/schemas/Evidence"
                 }
               }
             }
@@ -63,67 +63,11 @@
         }
       }
     },
-    "/api/consensus": {
+    "/api/funds": {
       "get": {
-        "summary": "Consensus",
-        "operationId": "consensus_api_consensus_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Consensus"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/forecasters": {
-      "get": {
-        "summary": "Forecasters",
-        "operationId": "forecasters_api_forecasters_get",
+        "summary": "Funds",
+        "operationId": "funds_api_funds_get",
         "parameters": [
-          {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "skill",
-                "profit",
-                "roi",
-                "win_rate",
-                "markets"
-              ],
-              "type": "string",
-              "default": "skill",
-              "title": "Sort"
-            }
-          },
-          {
-            "name": "verdict",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "skilled",
-                    "unproven",
-                    "losing"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Verdict"
-            }
-          },
           {
             "name": "search",
             "in": "query",
@@ -139,6 +83,73 @@
                 }
               ],
               "title": "Search"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ids"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "commission",
+                "evidence"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
             }
           },
           {
@@ -171,7 +182,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForecasterPage"
+                  "$ref": "#/components/schemas/FundPage"
                 }
               }
             }
@@ -189,94 +200,18 @@
         }
       }
     },
-    "/api/forecasters/{username}": {
+    "/api/funds/{fund_id}": {
       "get": {
-        "summary": "Forecaster",
-        "operationId": "forecaster_api_forecasters__username__get",
+        "summary": "Fund",
+        "operationId": "fund_api_funds__fund_id__get",
         "parameters": [
           {
-            "name": "username",
+            "name": "fund_id",
             "in": "path",
             "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Username"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForecasterDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/markets": {
-      "get": {
-        "summary": "Markets",
-        "operationId": "markets_api_markets_get",
-        "parameters": [
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 100
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Search"
-            }
-          },
-          {
-            "name": "domain",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 40
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Domain"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
+              "title": "Fund Id"
             }
           }
         ],
@@ -286,11 +221,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Signal"
-                  },
-                  "title": "Response Markets Api Markets Get"
+                  "$ref": "#/components/schemas/FundDetail"
                 }
               }
             }
@@ -308,75 +239,22 @@
         }
       }
     },
-    "/api/markets/{market_id}": {
+    "/api/plans": {
       "get": {
-        "summary": "Market",
-        "operationId": "market_api_markets__market_id__get",
-        "parameters": [
-          {
-            "name": "market_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Market Id"
-            }
-          }
-        ],
+        "summary": "Plans",
+        "description": "Everything the browser needs to read a statement and plan from it, on its own.",
+        "operationId": "plans_api_plans_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MarketDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/ask": {
-      "post": {
-        "summary": "Ask",
-        "description": "Server-sent events: `lookup` and `checking` steps, then one `answer` or `error`.",
-        "operationId": "ask_api_ask_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Question"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedFund"
+                  },
+                  "type": "array",
+                  "title": "Response Plans Api Plans Get"
                 }
               }
             }
@@ -389,433 +267,725 @@
     "schemas": {
       "Backtest": {
         "properties": {
+          "years": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Years"
+          },
           "strategies": {
             "items": {
-              "$ref": "#/components/schemas/Strategy"
+              "$ref": "#/components/schemas/StrategyResult"
             },
             "type": "array",
             "title": "Strategies"
           },
-          "everyone": {
+          "everyone_over_index": {
             "$ref": "#/components/schemas/Interval"
           },
-          "fold_edges": {
+          "by_year": {
             "items": {
-              "$ref": "#/components/schemas/Fold"
+              "$ref": "#/components/schemas/YearResult"
             },
             "type": "array",
-            "title": "Fold Edges"
+            "title": "By Year"
           },
-          "top_fraction": {
-            "type": "number",
-            "title": "Top Fraction"
+          "persistence": {
+            "$ref": "#/components/schemas/Persistence"
+          },
+          "n_funds": {
+            "type": "integer",
+            "title": "N Funds"
+          },
+          "n_closed": {
+            "type": "integer",
+            "title": "N Closed"
+          },
+          "survivor_bias": {
+            "$ref": "#/components/schemas/Interval"
           }
         },
         "type": "object",
         "required": [
+          "years",
           "strategies",
-          "everyone",
-          "fold_edges",
-          "top_fraction"
+          "everyone_over_index",
+          "by_year",
+          "persistence",
+          "n_funds",
+          "n_closed",
+          "survivor_bias"
         ],
         "title": "Backtest"
       },
-      "CalibrationBin": {
+      "CategoryRow": {
         "properties": {
-          "price": {
-            "type": "number",
-            "title": "Price"
+          "category": {
+            "type": "string",
+            "title": "Category"
           },
-          "observed": {
-            "type": "number",
-            "title": "Observed"
-          },
-          "n": {
+          "n_funds": {
             "type": "integer",
-            "title": "N"
+            "title": "N Funds"
+          },
+          "commission": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission"
+          },
+          "direct_edge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Edge"
+          },
+          "regular_edge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Edge"
+          },
+          "direct_ahead": {
+            "type": "integer",
+            "title": "Direct Ahead"
+          },
+          "regular_ahead": {
+            "type": "integer",
+            "title": "Regular Ahead"
           }
         },
         "type": "object",
         "required": [
-          "price",
-          "observed",
-          "n"
+          "category",
+          "n_funds",
+          "commission",
+          "direct_edge",
+          "regular_edge",
+          "direct_ahead",
+          "regular_ahead"
         ],
-        "title": "CalibrationBin"
+        "title": "CategoryRow"
       },
-      "Consensus": {
+      "Commission": {
         "properties": {
-          "n_predictions": {
+          "median": {
+            "type": "number",
+            "title": "Median"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low",
+            "description": "5th percentile across funds"
+          },
+          "high": {
+            "type": "number",
+            "title": "High",
+            "description": "95th percentile across funds"
+          },
+          "n_funds": {
             "type": "integer",
-            "title": "N Predictions"
+            "title": "N Funds"
           },
-          "n_markets": {
+          "n_regular_cheaper": {
             "type": "integer",
-            "title": "N Markets"
+            "title": "N Regular Cheaper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "median",
+          "low",
+          "high",
+          "n_funds",
+          "n_regular_cheaper"
+        ],
+        "title": "Commission"
+      },
+      "Evidence": {
+        "properties": {
+          "backtest": {
+            "$ref": "#/components/schemas/Backtest"
           },
-          "brier": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "type": "object",
-            "title": "Brier"
-          },
-          "gain_vs_market": {
-            "$ref": "#/components/schemas/Interval"
-          },
-          "gain_vs_recalibrated": {
-            "$ref": "#/components/schemas/Interval"
-          },
-          "calibration": {
+          "sensitivity": {
             "items": {
-              "$ref": "#/components/schemas/CalibrationBin"
+              "$ref": "#/components/schemas/SensitivityRow"
             },
             "type": "array",
-            "title": "Calibration"
+            "title": "Sensitivity"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryRow"
+            },
+            "type": "array",
+            "title": "Categories"
           }
         },
         "type": "object",
         "required": [
-          "n_predictions",
-          "n_markets",
-          "brier",
-          "gain_vs_market",
-          "gain_vs_recalibrated",
-          "calibration"
+          "backtest",
+          "sensitivity",
+          "categories"
         ],
-        "title": "Consensus"
+        "title": "Evidence"
       },
-      "DomainEdge": {
+      "Example": {
         "properties": {
-          "domain": {
-            "type": "string",
-            "title": "Domain"
-          },
-          "n_markets": {
+          "monthly": {
             "type": "integer",
-            "title": "N Markets"
+            "title": "Monthly"
           },
-          "edge": {
+          "years": {
+            "type": "integer",
+            "title": "Years"
+          },
+          "growth": {
             "type": "number",
-            "title": "Edge"
+            "title": "Growth"
           },
-          "margin": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Margin"
+          "invested": {
+            "type": "integer",
+            "title": "Invested"
+          },
+          "direct": {
+            "type": "number",
+            "title": "Direct"
+          },
+          "regular": {
+            "type": "number",
+            "title": "Regular"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost"
           }
         },
         "type": "object",
         "required": [
-          "domain",
-          "n_markets",
-          "edge",
-          "margin"
+          "monthly",
+          "years",
+          "growth",
+          "invested",
+          "direct",
+          "regular",
+          "lost"
         ],
-        "title": "DomainEdge"
+        "title": "Example"
       },
-      "Fold": {
+      "FundCard": {
         "properties": {
-          "cutoff": {
-            "type": "string",
-            "title": "Cutoff"
-          },
-          "skill": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Skill"
-          },
-          "profit": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Profit"
-          },
-          "everyone": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Everyone"
-          }
-        },
-        "type": "object",
-        "required": [
-          "cutoff"
-        ],
-        "title": "Fold"
-      },
-      "ForecasterCard": {
-        "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
+          "fund_id": {
+            "type": "integer",
+            "title": "Fund Id"
           },
           "name": {
             "type": "string",
             "title": "Name"
           },
-          "skill_rank": {
-            "type": "integer",
-            "title": "Skill Rank"
-          },
-          "profit_rank": {
-            "type": "integer",
-            "title": "Profit Rank"
-          },
-          "verdict": {
+          "house": {
             "type": "string",
-            "enum": [
-              "skilled",
-              "unproven",
-              "losing"
+            "title": "House"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "alive": {
+            "type": "boolean",
+            "title": "Alive"
+          },
+          "first_month": {
+            "type": "string",
+            "title": "First Month"
+          },
+          "last_month": {
+            "type": "string",
+            "title": "Last Month"
+          },
+          "has_direct": {
+            "type": "boolean",
+            "title": "Has Direct"
+          },
+          "has_regular": {
+            "type": "boolean",
+            "title": "Has Regular"
+          },
+          "commission": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Verdict"
+            "title": "Commission",
+            "description": "Yearly cost of the Regular plan. 0.01 is 1%."
           },
-          "edge": {
-            "type": "number",
-            "title": "Edge"
+          "direct_edge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Edge"
           },
-          "edge_low": {
-            "type": "number",
-            "title": "Edge Low"
+          "direct_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Low"
           },
-          "edge_high": {
-            "type": "number",
-            "title": "Edge High"
+          "direct_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct High"
           },
-          "raw_edge": {
-            "type": "number",
-            "title": "Raw Edge"
+          "direct_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ahead",
+                  "behind",
+                  "unproven"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Verdict"
           },
-          "q_value": {
-            "type": "number",
-            "title": "Q Value"
+          "regular_edge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Edge"
           },
-          "prob_positive": {
-            "type": "number",
-            "title": "Prob Positive"
+          "regular_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Low"
           },
-          "n_markets": {
-            "type": "integer",
-            "title": "N Markets"
+          "regular_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular High"
           },
-          "n_bets": {
-            "type": "integer",
-            "title": "N Bets"
-          },
-          "profit": {
-            "type": "number",
-            "title": "Profit"
-          },
-          "staked": {
-            "type": "number",
-            "title": "Staked"
-          },
-          "roi": {
-            "type": "number",
-            "title": "Roi"
-          },
-          "win_rate": {
-            "type": "number",
-            "title": "Win Rate"
-          },
-          "api_share": {
-            "type": "number",
-            "title": "Api Share"
+          "regular_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ahead",
+                  "behind",
+                  "unproven"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Verdict"
           }
         },
         "type": "object",
         "required": [
-          "username",
+          "fund_id",
           "name",
-          "skill_rank",
-          "profit_rank",
-          "verdict",
-          "edge",
-          "edge_low",
-          "edge_high",
-          "raw_edge",
-          "q_value",
-          "prob_positive",
-          "n_markets",
-          "n_bets",
-          "profit",
-          "staked",
-          "roi",
-          "win_rate",
-          "api_share"
+          "house",
+          "category",
+          "alive",
+          "first_month",
+          "last_month",
+          "has_direct",
+          "has_regular",
+          "commission",
+          "direct_edge",
+          "direct_low",
+          "direct_high",
+          "direct_verdict",
+          "regular_edge",
+          "regular_low",
+          "regular_high",
+          "regular_verdict"
         ],
-        "title": "ForecasterCard"
+        "title": "FundCard"
       },
-      "ForecasterDetail": {
+      "FundDetail": {
         "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
+          "fund_id": {
+            "type": "integer",
+            "title": "Fund Id"
           },
           "name": {
             "type": "string",
             "title": "Name"
           },
-          "skill_rank": {
-            "type": "integer",
-            "title": "Skill Rank"
-          },
-          "profit_rank": {
-            "type": "integer",
-            "title": "Profit Rank"
-          },
-          "verdict": {
+          "house": {
             "type": "string",
-            "enum": [
-              "skilled",
-              "unproven",
-              "losing"
+            "title": "House"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "alive": {
+            "type": "boolean",
+            "title": "Alive"
+          },
+          "first_month": {
+            "type": "string",
+            "title": "First Month"
+          },
+          "last_month": {
+            "type": "string",
+            "title": "Last Month"
+          },
+          "has_direct": {
+            "type": "boolean",
+            "title": "Has Direct"
+          },
+          "has_regular": {
+            "type": "boolean",
+            "title": "Has Regular"
+          },
+          "commission": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Verdict"
+            "title": "Commission",
+            "description": "Yearly cost of the Regular plan. 0.01 is 1%."
           },
-          "edge": {
-            "type": "number",
-            "title": "Edge"
+          "direct_edge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Edge"
           },
-          "edge_low": {
-            "type": "number",
-            "title": "Edge Low"
+          "direct_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Low"
           },
-          "edge_high": {
-            "type": "number",
-            "title": "Edge High"
+          "direct_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct High"
           },
-          "raw_edge": {
-            "type": "number",
-            "title": "Raw Edge"
+          "direct_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ahead",
+                  "behind",
+                  "unproven"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Verdict"
           },
-          "q_value": {
-            "type": "number",
-            "title": "Q Value"
+          "regular_edge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Edge"
           },
-          "prob_positive": {
-            "type": "number",
-            "title": "Prob Positive"
+          "regular_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Low"
           },
-          "n_markets": {
-            "type": "integer",
-            "title": "N Markets"
+          "regular_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular High"
           },
-          "n_bets": {
-            "type": "integer",
-            "title": "N Bets"
+          "regular_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ahead",
+                  "behind",
+                  "unproven"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Verdict"
           },
-          "profit": {
-            "type": "number",
-            "title": "Profit"
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R2"
           },
-          "staked": {
-            "type": "number",
-            "title": "Staked"
+          "direct_q": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Q"
           },
-          "roi": {
-            "type": "number",
-            "title": "Roi"
+          "regular_q": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Q"
           },
-          "win_rate": {
-            "type": "number",
-            "title": "Win Rate"
+          "direct_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Months"
           },
-          "api_share": {
-            "type": "number",
-            "title": "Api Share"
+          "regular_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Months"
           },
-          "domains": {
+          "returns": {
             "items": {
-              "$ref": "#/components/schemas/DomainEdge"
+              "$ref": "#/components/schemas/PeriodReturn"
             },
             "type": "array",
-            "title": "Domains"
+            "title": "Returns"
           },
-          "timeline": {
+          "mix": {
             "items": {
-              "$ref": "#/components/schemas/TimelinePoint"
+              "$ref": "#/components/schemas/MixPart"
             },
             "type": "array",
-            "title": "Timeline"
+            "title": "Mix"
           },
-          "results": {
+          "growth": {
             "items": {
-              "$ref": "#/components/schemas/MarketResult"
+              "$ref": "#/components/schemas/GrowthPoint"
             },
             "type": "array",
-            "title": "Results"
+            "title": "Growth"
           }
         },
         "type": "object",
         "required": [
-          "username",
+          "fund_id",
           "name",
-          "skill_rank",
-          "profit_rank",
-          "verdict",
-          "edge",
-          "edge_low",
-          "edge_high",
-          "raw_edge",
-          "q_value",
-          "prob_positive",
-          "n_markets",
-          "n_bets",
-          "profit",
-          "staked",
-          "roi",
-          "win_rate",
-          "api_share",
-          "domains",
-          "timeline",
-          "results"
+          "house",
+          "category",
+          "alive",
+          "first_month",
+          "last_month",
+          "has_direct",
+          "has_regular",
+          "commission",
+          "direct_edge",
+          "direct_low",
+          "direct_high",
+          "direct_verdict",
+          "regular_edge",
+          "regular_low",
+          "regular_high",
+          "regular_verdict",
+          "r2",
+          "direct_q",
+          "regular_q",
+          "direct_months",
+          "regular_months",
+          "returns",
+          "mix",
+          "growth"
         ],
-        "title": "ForecasterDetail"
+        "title": "FundDetail"
       },
-      "ForecasterPage": {
+      "FundPage": {
         "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ForecasterCard"
+              "$ref": "#/components/schemas/FundCard"
             },
             "type": "array",
             "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
         "type": "object",
         "required": [
-          "total",
-          "items"
+          "items",
+          "total"
         ],
-        "title": "ForecasterPage"
+        "title": "FundPage"
+      },
+      "GrowthPoint": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "regular": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular"
+          },
+          "direct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct"
+          },
+          "mix": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "regular",
+          "direct",
+          "mix"
+        ],
+        "title": "GrowthPoint"
       },
       "HTTPValidationError": {
         "properties": {
@@ -829,58 +999,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "Holder": {
-        "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "verdict": {
-            "type": "string",
-            "enum": [
-              "skilled",
-              "unproven",
-              "losing"
-            ],
-            "title": "Verdict"
-          },
-          "edge": {
-            "type": "number",
-            "title": "Edge"
-          },
-          "skill_rank": {
-            "type": "integer",
-            "title": "Skill Rank"
-          },
-          "yes_shares": {
-            "type": "number",
-            "title": "Yes Shares"
-          },
-          "side": {
-            "type": "string",
-            "enum": [
-              "YES",
-              "NO"
-            ],
-            "title": "Side"
-          }
-        },
-        "type": "object",
-        "required": [
-          "username",
-          "name",
-          "verdict",
-          "edge",
-          "skill_rank",
-          "yes_shares",
-          "side"
-        ],
-        "title": "Holder"
       },
       "Interval": {
         "properties": {
@@ -905,252 +1023,398 @@
         ],
         "title": "Interval"
       },
-      "MarketDetail": {
+      "MixPart": {
         "properties": {
-          "market_id": {
+          "label": {
             "type": "string",
-            "title": "Market Id"
+            "title": "Label"
           },
-          "question": {
-            "type": "string",
-            "title": "Question"
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "weight"
+        ],
+        "title": "MixPart"
+      },
+      "PeriodReturn": {
+        "properties": {
+          "years": {
+            "type": "integer",
+            "title": "Years"
           },
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "domain": {
-            "type": "string",
-            "title": "Domain"
-          },
-          "close_at": {
+          "direct": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Close At"
+            "title": "Direct"
           },
-          "unique_bettors": {
+          "regular": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular"
+          },
+          "mix": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "years",
+          "direct",
+          "regular",
+          "mix"
+        ],
+        "title": "PeriodReturn"
+      },
+      "Persistence": {
+        "properties": {
+          "n": {
             "type": "integer",
-            "title": "Unique Bettors"
+            "title": "N"
           },
-          "probability": {
+          "top": {
             "type": "number",
-            "title": "Probability"
+            "title": "Top"
           },
-          "adjusted": {
+          "second": {
             "type": "number",
-            "title": "Adjusted"
+            "title": "Second"
           },
-          "shift": {
+          "third": {
             "type": "number",
-            "title": "Shift"
+            "title": "Third"
           },
-          "n_scored": {
+          "bottom": {
+            "type": "number",
+            "title": "Bottom"
+          },
+          "closed": {
+            "type": "number",
+            "title": "Closed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "top",
+          "second",
+          "third",
+          "bottom",
+          "closed"
+        ],
+        "title": "Persistence"
+      },
+      "PlanOnStatement": {
+        "properties": {
+          "isin": {
+            "type": "string",
+            "title": "Isin"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "direct"
+            ],
+            "title": "Plan"
+          },
+          "option": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "growth",
+                  "payout"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "priced_on": {
+            "type": "string",
+            "title": "Priced On"
+          },
+          "price_2018": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price 2018",
+            "description": "Price on 31 January 2018, if it existed then"
+          }
+        },
+        "type": "object",
+        "required": [
+          "isin",
+          "plan",
+          "option",
+          "price",
+          "priced_on",
+          "price_2018"
+        ],
+        "title": "PlanOnStatement"
+      },
+      "PlanTally": {
+        "properties": {
+          "judged": {
             "type": "integer",
-            "title": "N Scored"
+            "title": "Judged"
           },
-          "holders": {
+          "ahead": {
+            "type": "integer",
+            "title": "Ahead"
+          },
+          "behind": {
+            "type": "integer",
+            "title": "Behind"
+          },
+          "unproven": {
+            "type": "integer",
+            "title": "Unproven"
+          },
+          "average_edge": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "luck_runs": {
+            "type": "integer",
+            "title": "Luck Runs"
+          },
+          "ahead_by_luck": {
+            "type": "number",
+            "title": "Ahead By Luck"
+          },
+          "chance_of_any_by_luck": {
+            "type": "number",
+            "title": "Chance Of Any By Luck"
+          },
+          "strong": {
+            "type": "integer",
+            "title": "Strong"
+          },
+          "strong_by_luck": {
+            "type": "number",
+            "title": "Strong By Luck"
+          }
+        },
+        "type": "object",
+        "required": [
+          "judged",
+          "ahead",
+          "behind",
+          "unproven",
+          "average_edge",
+          "luck_runs",
+          "ahead_by_luck",
+          "chance_of_any_by_luck",
+          "strong",
+          "strong_by_luck"
+        ],
+        "title": "PlanTally"
+      },
+      "PlannedFund": {
+        "properties": {
+          "fund_id": {
+            "type": "integer",
+            "title": "Fund Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "commission": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission"
+          },
+          "taxed_as_equity": {
+            "type": "boolean",
+            "title": "Taxed As Equity"
+          },
+          "plans": {
             "items": {
-              "$ref": "#/components/schemas/Holder"
+              "$ref": "#/components/schemas/PlanOnStatement"
             },
             "type": "array",
-            "title": "Holders"
+            "title": "Plans"
           }
         },
         "type": "object",
         "required": [
-          "market_id",
-          "question",
-          "url",
-          "domain",
-          "close_at",
-          "unique_bettors",
-          "probability",
-          "adjusted",
-          "shift",
-          "n_scored",
-          "holders"
+          "fund_id",
+          "name",
+          "category",
+          "commission",
+          "taxed_as_equity",
+          "plans"
         ],
-        "title": "MarketDetail"
+        "title": "PlannedFund"
       },
-      "MarketResult": {
+      "Plans": {
         "properties": {
-          "market_id": {
-            "type": "string",
-            "title": "Market Id"
+          "direct": {
+            "$ref": "#/components/schemas/PlanTally"
           },
-          "question": {
-            "type": "string",
-            "title": "Question"
-          },
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "domain": {
-            "type": "string",
-            "title": "Domain"
-          },
-          "resolution": {
-            "type": "string",
-            "title": "Resolution"
-          },
-          "resolved_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Resolved At"
-          },
-          "edge": {
-            "type": "number",
-            "title": "Edge"
-          },
-          "pnl": {
-            "type": "number",
-            "title": "Pnl"
-          },
-          "stake": {
-            "type": "number",
-            "title": "Stake"
+          "regular": {
+            "$ref": "#/components/schemas/PlanTally"
           }
         },
         "type": "object",
         "required": [
-          "market_id",
-          "question",
-          "url",
-          "domain",
-          "resolution",
-          "resolved_at",
-          "edge",
-          "pnl",
-          "stake"
+          "direct",
+          "regular"
         ],
-        "title": "MarketResult"
+        "title": "Plans"
       },
-      "Question": {
+      "Quality": {
         "properties": {
-          "question": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 3,
-            "title": "Question"
-          }
-        },
-        "type": "object",
-        "required": [
-          "question"
-        ],
-        "title": "Question"
-      },
-      "Signal": {
-        "properties": {
-          "market_id": {
-            "type": "string",
-            "title": "Market Id"
-          },
-          "question": {
-            "type": "string",
-            "title": "Question"
-          },
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "domain": {
-            "type": "string",
-            "title": "Domain"
-          },
-          "close_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Close At"
-          },
-          "unique_bettors": {
+          "unlabelled_plans": {
             "type": "integer",
-            "title": "Unique Bettors"
+            "title": "Unlabelled Plans"
           },
-          "probability": {
-            "type": "number",
-            "title": "Probability"
-          },
-          "adjusted": {
-            "type": "number",
-            "title": "Adjusted"
-          },
-          "shift": {
-            "type": "number",
-            "title": "Shift"
-          },
-          "n_scored": {
+          "price_breaks": {
             "type": "integer",
-            "title": "N Scored"
+            "title": "Price Breaks"
+          },
+          "twin_clashes": {
+            "type": "integer",
+            "title": "Twin Clashes"
+          },
+          "mislabelled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mislabelled"
           }
         },
         "type": "object",
         "required": [
-          "market_id",
-          "question",
-          "url",
-          "domain",
-          "close_at",
-          "unique_bettors",
-          "probability",
-          "adjusted",
-          "shift",
-          "n_scored"
+          "unlabelled_plans",
+          "price_breaks",
+          "twin_clashes",
+          "mislabelled"
         ],
-        "title": "Signal"
+        "title": "Quality"
       },
-      "Strategy": {
+      "SensitivityRow": {
+        "properties": {
+          "setting": {
+            "type": "string",
+            "title": "Setting"
+          },
+          "direct_funds": {
+            "type": "integer",
+            "title": "Direct Funds"
+          },
+          "direct_ahead": {
+            "type": "integer",
+            "title": "Direct Ahead"
+          },
+          "regular_funds": {
+            "type": "integer",
+            "title": "Regular Funds"
+          },
+          "regular_ahead": {
+            "type": "integer",
+            "title": "Regular Ahead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "setting",
+          "direct_funds",
+          "direct_ahead",
+          "regular_funds",
+          "regular_ahead"
+        ],
+        "title": "SensitivityRow"
+      },
+      "StrategyResult": {
         "properties": {
           "strategy": {
             "type": "string",
+            "enum": [
+              "return_1y",
+              "return_3y",
+              "skill",
+              "steady"
+            ],
             "title": "Strategy"
           },
-          "edge": {
+          "over_peers": {
             "$ref": "#/components/schemas/Interval"
           },
-          "minus_profit": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Interval"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "over_index": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "years_won": {
+            "type": "integer",
+            "title": "Years Won"
+          },
+          "n_years": {
+            "type": "integer",
+            "title": "N Years"
           },
           "n_picks": {
             "type": "integer",
             "title": "N Picks"
-          },
-          "n_markets": {
-            "type": "integer",
-            "title": "N Markets"
           }
         },
         "type": "object",
         "required": [
           "strategy",
-          "edge",
-          "minus_profit",
-          "n_picks",
-          "n_markets"
+          "over_peers",
+          "over_index",
+          "years_won",
+          "n_years",
+          "n_picks"
         ],
-        "title": "Strategy"
+        "title": "StrategyResult"
       },
       "Summary": {
         "properties": {
@@ -1158,132 +1422,63 @@
             "type": "string",
             "title": "Version"
           },
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          },
           "history_start": {
             "type": "string",
-            "format": "date-time",
             "title": "History Start"
           },
-          "history_end": {
-            "type": "string",
-            "format": "date-time",
-            "title": "History End"
-          },
-          "n_bets": {
+          "n_months": {
             "type": "integer",
-            "title": "N Bets"
+            "title": "N Months"
           },
-          "n_markets": {
+          "n_prices": {
             "type": "integer",
-            "title": "N Markets"
+            "title": "N Prices"
           },
-          "n_traders": {
+          "n_funds": {
             "type": "integer",
-            "title": "N Traders"
+            "title": "N Funds"
           },
-          "n_forecasters": {
+          "n_open": {
             "type": "integer",
-            "title": "N Forecasters"
+            "title": "N Open"
           },
-          "n_skilled": {
+          "n_closed": {
             "type": "integer",
-            "title": "N Skilled"
+            "title": "N Closed"
           },
-          "n_losing": {
-            "type": "integer",
-            "title": "N Losing"
+          "commission": {
+            "$ref": "#/components/schemas/Commission"
           },
-          "n_unproven": {
-            "type": "integer",
-            "title": "N Unproven"
+          "example": {
+            "$ref": "#/components/schemas/Example"
           },
-          "n_open_markets": {
-            "type": "integer",
-            "title": "N Open Markets"
+          "plans": {
+            "$ref": "#/components/schemas/Plans"
           },
-          "population_edge": {
-            "type": "number",
-            "title": "Population Edge"
-          },
-          "population_sd": {
-            "type": "number",
-            "title": "Population Sd"
-          },
-          "placebo_mean": {
-            "type": "number",
-            "title": "Placebo Mean"
-          },
-          "placebo_max": {
-            "type": "integer",
-            "title": "Placebo Max"
-          },
-          "top_decile_size": {
-            "type": "integer",
-            "title": "Top Decile Size"
-          },
-          "top_decile_overlap": {
-            "type": "integer",
-            "title": "Top Decile Overlap"
-          },
-          "min_markets": {
-            "type": "integer",
-            "title": "Min Markets"
-          },
-          "min_lead_hours": {
-            "type": "number",
-            "title": "Min Lead Hours"
-          },
-          "analyst_available": {
-            "type": "boolean",
-            "title": "Analyst Available"
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
           }
         },
         "type": "object",
         "required": [
           "version",
+          "as_of",
           "history_start",
-          "history_end",
-          "n_bets",
-          "n_markets",
-          "n_traders",
-          "n_forecasters",
-          "n_skilled",
-          "n_losing",
-          "n_unproven",
-          "n_open_markets",
-          "population_edge",
-          "population_sd",
-          "placebo_mean",
-          "placebo_max",
-          "top_decile_size",
-          "top_decile_overlap",
-          "min_markets",
-          "min_lead_hours",
-          "analyst_available"
+          "n_months",
+          "n_prices",
+          "n_funds",
+          "n_open",
+          "n_closed",
+          "commission",
+          "example",
+          "plans",
+          "quality"
         ],
         "title": "Summary"
-      },
-      "TimelinePoint": {
-        "properties": {
-          "month": {
-            "type": "string",
-            "title": "Month"
-          },
-          "n_markets": {
-            "type": "integer",
-            "title": "N Markets"
-          },
-          "edge_to_date": {
-            "type": "number",
-            "title": "Edge To Date"
-          }
-        },
-        "type": "object",
-        "required": [
-          "month",
-          "n_markets",
-          "edge_to_date"
-        ],
-        "title": "TimelinePoint"
       },
       "ValidationError": {
         "properties": {
@@ -1324,6 +1519,39 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "YearResult": {
+        "properties": {
+          "year": {
+            "type": "string",
+            "title": "Year"
+          },
+          "return_1y": {
+            "type": "number",
+            "title": "Return 1Y"
+          },
+          "return_3y": {
+            "type": "number",
+            "title": "Return 3Y"
+          },
+          "skill": {
+            "type": "number",
+            "title": "Skill"
+          },
+          "steady": {
+            "type": "number",
+            "title": "Steady"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "return_1y",
+          "return_3y",
+          "skill",
+          "steady"
+        ],
+        "title": "YearResult"
       }
     }
   }

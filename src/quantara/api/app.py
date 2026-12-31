@@ -1,47 +1,33 @@
 """HTTP API over the published snapshot, plus the built dashboard when present."""
 
-import json
-import time
-from collections import defaultdict, deque
+import mimetypes
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-import structlog
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from quantara import queries
-from quantara.agent.graph import Analyst, AnalystUnavailableError
 from quantara.api import schemas
 from quantara.config import Settings, get_settings
-from quantara.queries import SortKey, Verdict
+from quantara.queries import SortKey, Status
 from quantara.warehouse.snapshot import NoSnapshotError, Snapshot
 
-log = structlog.get_logger(__name__)
 DASHBOARD = Path(__file__).resolve().parents[3] / "frontend" / "dist"
-
-
-class Throttle:
-    """Limits questions per client: each one spends money on a model."""
-
-    def __init__(self, limit: int = 10, window: float = 60.0) -> None:
-        self._limit, self._window = limit, window
-        self._hits: defaultdict[str, deque[float]] = defaultdict(deque)
-
-    def check(self, client: str) -> None:
-        now = time.monotonic()
-        for key in [k for k, v in self._hits.items() if v[-1] < now - self._window]:
-            del self._hits[key]
-        hits = self._hits[client]
-        while hits and hits[0] < now - self._window:
-            hits.popleft()
-        if len(hits) >= self._limit:
-            raise HTTPException(429, "Too many questions. Try again in a minute.")
-        hits.append(now)
+PUBLIC = {"sample-statement.pdf"}
+mimetypes.add_type("text/javascript", ".mjs")  # Windows does not know it, and browsers insist.
+mimetypes.add_type("font/woff2", ".woff2")  # A slim Linux image does not know this one.
+# The browser itself then refuses to send a visitor's statement, or anything else, to another site.
+POLICY = (
+    "default-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self' data:; "
+    "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
 
 
 def get_db(request: Request) -> Snapshot:
@@ -52,25 +38,22 @@ def get_db(request: Request) -> Snapshot:
 Db = Annotated[Snapshot, Depends(get_db)]
 
 
-def create_app(settings: Settings | None = None, analyst: Analyst | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     db = Snapshot(settings.snapshot_dir)
-    if analyst is None and settings.analyst_key is not None:
-        analyst = Analyst.from_settings(settings, db)
-    throttle = Throttle()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         db.close()
 
-    app = FastAPI(title="Quantara", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="Quantara", version="3.0.0", lifespan=lifespan)
     app.state.db = db
+    app.add_middleware(GZipMiddleware, minimum_size=2000)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET"],
     )
 
     @app.exception_handler(NoSnapshotError)
@@ -103,72 +86,46 @@ def create_app(settings: Settings | None = None, analyst: Analyst | None = None)
     @app.get("/api/summary", response_model=schemas.Summary)
     def summary(db: Db) -> dict[str, Any]:
         body: dict[str, Any] = db.report("summary")
-        return body | {"version": db.version, "analyst_available": analyst is not None}
+        return body | {"version": db.version}
 
-    @app.get("/api/backtest", response_model=schemas.Backtest)
-    def backtest(db: Db) -> Any:
-        return db.report("backtest")
+    @app.get("/api/evidence", response_model=schemas.Evidence)
+    def evidence(db: Db) -> Any:
+        return db.report("evidence")
 
-    @app.get("/api/consensus", response_model=schemas.Consensus)
-    def consensus(db: Db) -> Any:
-        return db.report("consensus")
-
-    @app.get("/api/forecasters", response_model=schemas.ForecasterPage)
-    def forecasters(
+    @app.get("/api/funds", response_model=schemas.FundPage)
+    def funds(
         db: Db,
-        sort: SortKey = "skill",
-        verdict: Verdict | None = None,
         search: Annotated[str | None, Query(max_length=100)] = None,
+        category: Annotated[str | None, Query(max_length=40)] = None,
+        status: Status = "open",
+        ids: Annotated[list[int] | None, Query(max_length=50)] = None,
+        sort: SortKey = "name",
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> dict[str, Any]:
-        items, total = queries.leaderboard(
-            db, sort=sort, verdict=verdict, search=search or None, limit=limit, offset=offset
+        items, total = queries.funds(
+            db,
+            search=search,
+            category=category or None,
+            status=status,
+            ids=ids,
+            sort=sort,
+            limit=limit,
+            offset=offset,
         )
         return {"items": items, "total": total}
 
-    @app.get("/api/forecasters/{username}", response_model=schemas.ForecasterDetail)
-    def forecaster(db: Db, username: str) -> dict[str, Any]:
-        row = queries.forecaster(db, username)
+    @app.get("/api/funds/{fund_id}", response_model=schemas.FundDetail)
+    def fund(db: Db, fund_id: int) -> dict[str, Any]:
+        row = queries.fund(db, fund_id)
         if row is None:
-            raise HTTPException(404, "No scored forecaster with that username.")
+            raise HTTPException(404, "No fund with that number.")
         return row
 
-    @app.get("/api/markets", response_model=list[schemas.Signal])
-    def markets(
-        db: Db,
-        search: Annotated[str | None, Query(max_length=100)] = None,
-        domain: Annotated[str | None, Query(max_length=40)] = None,
-        limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    ) -> list[dict[str, Any]]:
-        return queries.signals(db, search=search or None, domain=domain or None, limit=limit)
-
-    @app.get("/api/markets/{market_id}", response_model=schemas.MarketDetail)
-    def market(db: Db, market_id: str) -> dict[str, Any]:
-        row = queries.market(db, market_id)
-        if row is None:
-            raise HTTPException(404, "No open market with that id.")
-        return row
-
-    @app.post("/api/ask")
-    async def ask(body: schemas.Question, request: Request) -> StreamingResponse:
-        """Server-sent events: `lookup` and `checking` steps, then one `answer` or `error`."""
-        if analyst is None:
-            raise HTTPException(503, str(AnalystUnavailableError()))
-        throttle.check(request.client.host if request.client else "unknown")
-
-        async def events() -> AsyncIterator[str]:
-            try:
-                async for event in analyst.stream(body.question):
-                    yield f"data: {json.dumps(event, default=str)}\n\n"
-            except Exception as exc:  # Headers are already sent, so report it in-band.
-                log.error("analyst.failed", error=repr(exc))
-                failure = {"type": "error", "message": "The analyst could not finish. Try again."}
-                yield f"data: {json.dumps(failure)}\n\n"
-
-        return StreamingResponse(
-            events(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
-        )
+    @app.get("/api/plans", response_model=list[schemas.PlannedFund])
+    def plans(db: Db) -> list[dict[str, Any]]:
+        """Everything the browser needs to read a statement and plan from it, on its own."""
+        return queries.lookup(db)
 
     if DASHBOARD.is_dir():
         app.mount("/assets", StaticFiles(directory=DASHBOARD / "assets"), name="assets")
@@ -177,6 +134,7 @@ def create_app(settings: Settings | None = None, analyst: Analyst | None = None)
         def dashboard(path: str) -> FileResponse:
             if path.startswith("api/"):
                 raise HTTPException(404)
-            return FileResponse(DASHBOARD / "index.html")  # The browser handles the route.
+            page = path if path in PUBLIC else "index.html"  # The browser handles the route.
+            return FileResponse(DASHBOARD / page, headers={"Content-Security-Policy": POLICY})
 
     return app

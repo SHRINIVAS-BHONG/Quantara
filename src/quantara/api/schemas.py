@@ -1,11 +1,10 @@
-"""Response contracts. The dashboard's TypeScript types are generated from these."""
+"""Response shapes. The dashboard's TypeScript types are generated from these."""
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Verdict = Literal["skilled", "unproven", "losing"]
+Verdict = Literal["ahead", "behind", "unproven"]
 
 
 class Interval(BaseModel):
@@ -14,149 +13,194 @@ class Interval(BaseModel):
     high: float
 
 
+class Commission(BaseModel):
+    median: float
+    low: float = Field(description="5th percentile across funds")
+    high: float = Field(description="95th percentile across funds")
+    n_funds: int
+    n_regular_cheaper: int
+
+
+class Example(BaseModel):
+    monthly: int
+    years: int
+    growth: float
+    invested: int
+    direct: float
+    regular: float
+    lost: float
+
+
+class PlanTally(BaseModel):
+    judged: int
+    ahead: int
+    behind: int
+    unproven: int
+    average_edge: Interval
+    luck_runs: int
+    ahead_by_luck: float
+    chance_of_any_by_luck: float
+    strong: int
+    strong_by_luck: float
+
+
+class Plans(BaseModel):
+    direct: PlanTally
+    regular: PlanTally
+
+
+class Quality(BaseModel):
+    unlabelled_plans: int
+    price_breaks: int
+    twin_clashes: int
+    mislabelled: list[str]
+
+
 class Summary(BaseModel):
     version: str
-    history_start: datetime
-    history_end: datetime
-    n_bets: int
-    n_markets: int
-    n_traders: int
-    n_forecasters: int
-    n_skilled: int
-    n_losing: int
-    n_unproven: int
-    n_open_markets: int
-    population_edge: float
-    population_sd: float
-    placebo_mean: float
-    placebo_max: int
-    top_decile_size: int
-    top_decile_overlap: int
-    min_markets: int
-    min_lead_hours: float
-    analyst_available: bool
+    as_of: str
+    history_start: str
+    n_months: int
+    n_prices: int
+    n_funds: int
+    n_open: int
+    n_closed: int
+    commission: Commission
+    example: Example
+    plans: Plans
+    quality: Quality
 
 
-class Strategy(BaseModel):
-    strategy: str
-    edge: Interval
-    minus_profit: Interval | None
+class StrategyResult(BaseModel):
+    strategy: Literal["return_1y", "return_3y", "skill", "steady"]
+    over_peers: Interval
+    over_index: Interval
+    years_won: int
+    n_years: int
     n_picks: int
-    n_markets: int
 
 
-class Fold(BaseModel):
-    cutoff: str
-    skill: float | None = None
-    profit: float | None = None
-    everyone: float | None = None
+class YearResult(BaseModel):
+    year: str
+    return_1y: float
+    return_3y: float
+    skill: float
+    steady: float
+
+
+class Persistence(BaseModel):
+    n: int
+    top: float
+    second: float
+    third: float
+    bottom: float
+    closed: float
 
 
 class Backtest(BaseModel):
-    strategies: list[Strategy]
-    everyone: Interval
-    fold_edges: list[Fold]
-    top_fraction: float
+    years: list[str]
+    strategies: list[StrategyResult]
+    everyone_over_index: Interval
+    by_year: list[YearResult]
+    persistence: Persistence
+    n_funds: int
+    n_closed: int
+    survivor_bias: Interval
 
 
-class CalibrationBin(BaseModel):
-    price: float
-    observed: float
-    n: int
+class SensitivityRow(BaseModel):
+    setting: str
+    direct_funds: int
+    direct_ahead: int
+    regular_funds: int
+    regular_ahead: int
 
 
-class Consensus(BaseModel):
-    n_predictions: int
-    n_markets: int
-    brier: dict[str, float]
-    gain_vs_market: Interval
-    gain_vs_recalibrated: Interval
-    calibration: list[CalibrationBin]
+class CategoryRow(BaseModel):
+    category: str
+    n_funds: int
+    commission: float | None
+    direct_edge: float | None
+    regular_edge: float | None
+    direct_ahead: int
+    regular_ahead: int
 
 
-class ForecasterCard(BaseModel):
-    username: str
+class Evidence(BaseModel):
+    backtest: Backtest
+    sensitivity: list[SensitivityRow]
+    categories: list[CategoryRow]
+
+
+class FundCard(BaseModel):
+    fund_id: int
     name: str
-    skill_rank: int
-    profit_rank: int
-    verdict: Verdict
-    edge: float
-    edge_low: float
-    edge_high: float
-    raw_edge: float
-    q_value: float
-    prob_positive: float
-    n_markets: int
-    n_bets: int
-    profit: float
-    staked: float
-    roi: float
-    win_rate: float
-    api_share: float
+    house: str
+    category: str
+    alive: bool
+    first_month: str
+    last_month: str
+    has_direct: bool
+    has_regular: bool
+    commission: float | None = Field(description="Yearly cost of the Regular plan. 0.01 is 1%.")
+    direct_edge: float | None
+    direct_low: float | None
+    direct_high: float | None
+    direct_verdict: Verdict | None
+    regular_edge: float | None
+    regular_low: float | None
+    regular_high: float | None
+    regular_verdict: Verdict | None
 
 
-class ForecasterPage(BaseModel):
+class FundPage(BaseModel):
+    items: list[FundCard]
     total: int
-    items: list[ForecasterCard]
 
 
-class DomainEdge(BaseModel):
-    domain: str
-    n_markets: int
-    edge: float
-    margin: float | None
+class PeriodReturn(BaseModel):
+    years: int
+    direct: float | None
+    regular: float | None
+    mix: float | None
 
 
-class TimelinePoint(BaseModel):
+class MixPart(BaseModel):
+    label: str
+    weight: float
+
+
+class GrowthPoint(BaseModel):
     month: str
-    n_markets: int
-    edge_to_date: float
+    regular: float | None
+    direct: float | None
+    mix: float | None
 
 
-class MarketResult(BaseModel):
-    market_id: str
-    question: str
-    url: str
-    domain: str
-    resolution: str
-    resolved_at: datetime
-    edge: float
-    pnl: float
-    stake: float
+class FundDetail(FundCard):
+    r2: float | None
+    direct_q: float | None
+    regular_q: float | None
+    direct_months: float | None
+    regular_months: float | None
+    returns: list[PeriodReturn]
+    mix: list[MixPart]
+    growth: list[GrowthPoint]
 
 
-class ForecasterDetail(ForecasterCard):
-    domains: list[DomainEdge]
-    timeline: list[TimelinePoint]
-    results: list[MarketResult]
+class PlanOnStatement(BaseModel):
+    isin: str
+    plan: Literal["regular", "direct"]
+    option: Literal["growth", "payout"] | None
+    price: float
+    priced_on: str
+    price_2018: float | None = Field(description="Price on 31 January 2018, if it existed then")
 
 
-class Signal(BaseModel):
-    market_id: str
-    question: str
-    url: str
-    domain: str
-    close_at: datetime | None
-    unique_bettors: int
-    probability: float
-    adjusted: float
-    shift: float
-    n_scored: int
-
-
-class Holder(BaseModel):
-    username: str
+class PlannedFund(BaseModel):
+    fund_id: int
     name: str
-    verdict: Verdict
-    edge: float
-    skill_rank: int
-    yes_shares: float
-    side: Literal["YES", "NO"]
-
-
-class MarketDetail(Signal):
-    holders: list[Holder]
-
-
-class Question(BaseModel):
-    question: str = Field(min_length=3, max_length=500)
+    category: str
+    commission: float | None
+    taxed_as_equity: bool
+    plans: list[PlanOnStatement]
