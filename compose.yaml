@@ -1,0 +1,17 @@
+services:
+  web:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: [{ path: .env, required: false }]
+    environment: { QUANTARA_DATA_DIR: /data }
+    volumes: ["./data:/data"]
+    restart: unless-stopped
+
+  # Run on a schedule: docker compose run --rm refresh
+  refresh:
+    build: .
+    profiles: [jobs]
+    command: ["sh", "-c", "quantara ingest && quantara build"]
+    env_file: [{ path: .env, required: false }]
+    environment: { QUANTARA_DATA_DIR: /data }
+    volumes: ["./data:/data"]

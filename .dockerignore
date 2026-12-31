@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+.venv
+data
+**/node_modules
+frontend/dist
+**/__pycache__
+.*_cache
+.hypothesis
