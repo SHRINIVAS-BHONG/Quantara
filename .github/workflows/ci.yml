@@ -10,6 +10,7 @@ jobs:
     strategy:
       matrix: { os: [ubuntu-latest, windows-latest] }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -23,6 +24,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -47,7 +49,8 @@ jobs:
         run: |
           uv run python -c "from pathlib import Path; from synthetic import Industry; Industry().write(Path('demo/nav'), Path('demo/names.json.gz'))"
           uv run quantara build
-          uv run quantara serve &
+          .venv/bin/quantara serve &  # Not through uv, which would hold its cache locked until the job ends.
+          trap "kill $!" EXIT
           curl --silent --fail --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/healthz
           node scripts/check_privacy.mjs http://127.0.0.1:8000 google-chrome
 

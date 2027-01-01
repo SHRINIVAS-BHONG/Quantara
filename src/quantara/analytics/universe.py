@@ -11,6 +11,7 @@ import re
 from collections.abc import Collection
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from multiprocessing import get_context
 from pathlib import Path
 
 import polars as pl
@@ -125,7 +126,8 @@ def load_prices(directory: Path, workers: int = 4) -> pl.DataFrame:
     paths = sorted(str(p) for p in directory.glob("*.txt.gz"))
     if not paths:
         raise RuntimeError("No price files yet. Run `quantara ingest` first.")
-    with ProcessPoolExecutor(workers) as pool:
+    # Linux copies the running process by default, and a copied Polars can freeze. Start fresh ones.
+    with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:
         return pl.concat(pool.map(_read_month, paths, chunksize=8), how="vertical_relaxed")
 
 
