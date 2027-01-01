@@ -148,3 +148,46 @@ def test_closed_funds_are_counted_and_their_absence_flatters_the_past(rng):
     result = backtest.walk_forward(returns, group, passive, MONTHS)
     assert result.n_closed == 12
     assert result.survivor_bias.value > 0.005
+
+
+def test_streak_correction_matches_the_textbook_sum(rng):
+    """The same formula written out term by term, on returns that do come in streaks."""
+    x = np.convolve(rng.normal(0, 0.01, 203), [1, 0.6, 0.4, 0.2], "valid")
+    n, mean, per_month = skill._mean_and_variance(x[:, None], 3)
+    d = x - x.mean()
+    total = sum(v * v for v in d)
+    for lag in (1, 2, 3):
+        total += 2 * (1 - lag / 4) * sum(d[i] * d[i - lag] for i in range(lag, len(d)))
+    assert n[0] == len(x)
+    assert mean[0] == pytest.approx(x.mean())
+    assert per_month[0] == pytest.approx(total / (len(x) - 1))
+
+
+def test_power_rises_with_the_edge_and_names_few_by_mistake(rng):
+    excess = rng.normal(0, 0.012, (150, 200)) + rng.normal(0, 0.004, (150, 1))
+    small, large = skill.power(excess, [0.01, 0.12], runs=20)
+    assert small.found < 0.1
+    assert large.found > 0.9
+    assert large.false_share < 0.08
+
+
+def test_yearly_ranges_hold_the_truth_as_often_as_they_claim(rng):
+    """With 16 years, resampling would hold it about 92% of the time instead of 95%."""
+    runs = rng.normal(0.01, 0.02, (4000, 16))
+    single = [backtest._year_interval(r) for r in runs]
+    assert np.mean([i.low < 0.01 < i.high for i in single]) == pytest.approx(0.95, abs=0.012)
+    families = [[backtest._year_interval(r, 4) for r in runs[i : i + 4]] for i in range(0, 4000, 4)]
+    together = np.mean([all(i.low < 0.01 < i.high for i in f) for f in families])
+    assert together >= 0.93
+
+
+def test_steadiness_compares_two_separate_periods(rng):
+    then, now = np.array([0.01, 0.012, 0.02]), np.array([0.011, 0.012, 0.016])
+    direct = rng.normal(0.01, 0.04, (72, 3))
+    yearly = np.vstack([np.tile(then, (36, 1)), np.tile(now, (36, 1))])
+    regular = (1 + direct) * (1 + yearly) ** (-1 / 12) - 1
+    found = costs.steadiness(direct, regular)
+    assert found.n_funds == 3
+    assert (found.before, found.after) == pytest.approx((0.012, 0.012))
+    assert found.typical_miss == pytest.approx(0.001)
+    assert found.correlation == pytest.approx(1)

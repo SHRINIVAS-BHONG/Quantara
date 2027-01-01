@@ -1,25 +1,21 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { useApi, type FundCard, type FundPage } from "./api";
+import { useId, useState, type KeyboardEvent } from "react";
+import type { PlannedFund } from "./api";
+import { useFunds } from "./offline";
+import { findFunds } from "./search";
 
 /** A search box whose results can be picked with the mouse or the arrow keys. */
-export function FundFinder({ label, placeholder, onPick }: { label: string; placeholder: string; onPick: (fund: FundCard) => void }) {
+export function FundFinder({ label, placeholder, onPick }: { label: string; placeholder: string; onPick: (fund: PlannedFund) => void }) {
   const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const listId = useId();
-  useEffect(() => {
-    const timer = setTimeout(() => setQuery(text.trim()), 150);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const open = text.trim().length >= 2 && query.length >= 2;
-  const found = useApi<FundPage>(open ? `/api/funds?limit=8&search=${encodeURIComponent(query)}` : null);
-  const items = open ? (found.data?.items ?? []) : [];
+  const { funds, error } = useFunds();
+  const open = text.trim().length >= 2;
+  const items = open && funds ? findFunds(funds, text) : [];
 
-  const pick = (fund: FundCard | undefined) => {
+  const pick = (fund: PlannedFund | undefined) => {
     if (!fund) return;
     onPick(fund);
     setText("");
-    setQuery("");
     setAt(0);
   };
   const keys = (e: KeyboardEvent) => {
@@ -60,7 +56,7 @@ export function FundFinder({ label, placeholder, onPick }: { label: string; plac
           ))}
           {!items.length && (
             <li role="option" aria-selected={false} className="dim">
-              {found.error ?? (found.loading ? "Searching…" : "No open equity fund has all of those words in its name.")}
+              {error ?? (!funds ? "Loading the list of funds…" : "No open equity fund has all of those words in its name.")}
             </li>
           )}
         </ul>

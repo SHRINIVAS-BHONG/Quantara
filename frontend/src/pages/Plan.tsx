@@ -1,14 +1,13 @@
-import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
-import { useApi, type Summary } from "../api";
-import { count, percent, today } from "../format";
-import { Kept, useKept } from "../kept";
-import { fundList, sampleStatement, useOffline } from "../offline";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { today } from "../format";
+import { NextStep, useTitle, Way } from "../guide";
+import { everything, fundList, sampleStatement, useOffline } from "../offline";
 import { PasswordNeeded, readPdf } from "../pdf";
 import { peopleOn } from "../portfolio";
+import { leave, seal } from "../seal";
 import { StatementError, parseStatement } from "../statement";
-import { Hero, Load, wipe } from "../ui";
-import { Twin } from "../visuals/Twin";
+import { Hero } from "../ui";
 import { Result, type Loaded } from "./Result";
 
 function Import({ onLoad }: { onLoad: (loaded: Loaded) => void }) {
@@ -20,11 +19,14 @@ function Import({ onLoad }: { onLoad: (loaded: Loaded) => void }) {
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
-  const read = async (source: Promise<ArrayBuffer>, secret?: string, sample = false) => {
-    setBusy("Opening the file");
+  const read = async (open: () => Promise<ArrayBuffer>, secret?: string, sample = false) => {
+    setBusy("Getting ready");
     setProblem(null);
     try {
-      const data = await source;
+      await everything();
+      seal(); // From here on the browser refuses every connection from this tab. Only then is the file read.
+      setBusy("Opening the file");
+      const data = await open();
       setFile(data);
       const [pages, funds] = await Promise.all([
         readPdf(data, secret, (page, of) => setBusy(`Reading page ${page} of ${of}`)),
@@ -41,7 +43,7 @@ function Import({ onLoad }: { onLoad: (loaded: Loaded) => void }) {
           error instanceof StatementError
             ? error.message
             : sample
-              ? "The sample could not be loaded. Try again."
+              ? "The example could not be loaded. Try again."
               : "This statement could not be read. If it opens normally on your device, please report the problem without attaching the statement.",
         );
       }
@@ -53,12 +55,25 @@ function Import({ onLoad }: { onLoad: (loaded: Loaded) => void }) {
     if (!chosen) return;
     setAsking(false);
     setPassword("");
-    void read(chosen.arrayBuffer());
+    void read(() => chosen.arrayBuffer());
   };
   const unlock = (e: FormEvent) => {
     e.preventDefault();
-    if (file) void read(Promise.resolve(file), password);
+    if (file) void read(() => Promise.resolve(file), password);
   };
+
+  // A link to the example opens it straight away, once.
+  const [params] = useSearchParams();
+  const go = useNavigate();
+  const example = params.has("example");
+  const started = useRef(false);
+  useEffect(() => {
+    if (!example) started.current = false;
+    if (!example || started.current) return;
+    started.current = true;
+    void go("/plan", { replace: true });
+    void read(sampleStatement, undefined, true);
+  });
 
   // A file can be dropped anywhere on the page. Without this, missing a small target would open the PDF instead.
   const drop = useRef(choose);
@@ -98,89 +113,60 @@ function Import({ onLoad }: { onLoad: (loaded: Loaded) => void }) {
       ) : (
         <div className="actions">
           <button className="primary" disabled={busy !== null} onClick={() => picker.current?.click()}>Choose your statement</button>
-          <button disabled={busy !== null} onClick={() => void read(sampleStatement(), undefined, true)}>Try a sample</button>
+          <button disabled={busy !== null} onClick={() => void read(sampleStatement, undefined, true)}>See an example</button>
           <input ref={picker} type="file" accept="application/pdf,.pdf" hidden aria-label="Statement file" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       )}
       {problem && <p className="problem" role="alert">{problem}</p>}
       <p className="small" aria-live="polite">{busy ?? <>A PDF from CAMS or KFintech. <span className="with-mouse">Drop it anywhere on this page. </span>It never leaves your device.</>}</p>
-      <details>
-        <summary>How to get your statement</summary>
-        <ol className="plain">
-          <li>On camsonline.com or kfintech.com, ask for a Consolidated Account Statement (CAS) covering both CAMS and KFintech.</li>
-          <li>Choose <strong>Detailed</strong>, and a period that starts before your first investment.</li>
-          <li>Give the email address your funds have. The PDF arrives by email, locked with the password you chose.</li>
-        </ol>
-      </details>
     </div>
   );
 }
 
 function Landing({ onLoad }: { onLoad: (loaded: Loaded) => void }) {
-  const summary = useApi<Summary>("/api/summary");
   const offline = useOffline();
   return (
     <>
       <Hero field="regular">
+        <Way at={2} />
         <div className="opening">
           <div>
-            <h1>Your mutual fund has a cheaper twin</h1>
-            <p className="lede">
-              A Regular plan pays a yearly commission to whoever sold it. The Direct plan of the same fund does not.
-              Moving across counts as a sale, so tax gets in the way. Your statement is enough to work out which units
-              to switch, and when, so that you lose the least to both.
-            </p>
+            <h1>Make your switch plan</h1>
+            <p className="lede">Open your mutual fund statement here. You get the units to move to Direct plans, the dates to do it, and the tax on each step.</p>
             <Import onLoad={onLoad} />
           </div>
-          <Twin />
+          <section className="card get">
+            <h2>No statement yet? It is free</h2>
+            <ol className="plain">
+              <li>Go to <a href="https://www.camsonline.com/Investors/Statements/Consolidated-Account-Statement" target="_blank" rel="noopener noreferrer">the CAMS statement page</a> or <a href="https://mfs.kfintech.com/investor/General/ConsolidatedAccountStatement" target="_blank" rel="noopener noreferrer">the KFintech one</a>. Either covers your funds at both.</li>
+              <li>Choose <strong>Detailed</strong>, and a period that starts before your first investment.</li>
+              <li>Give the email address your funds have, and make up a password for the file.</li>
+              <li>Save the PDF that arrives by email, then choose it here.</li>
+            </ol>
+          </section>
         </div>
       </Hero>
       <div className="shell stack">
-        <Load state={summary}>
-          {(s) => (
-            <section>
-              <h2>Every fund we could compare says the same thing</h2>
-              <dl className="facts">
-                <div>
-                  <dd>{count(s.commission.n_funds - s.commission.n_regular_cheaper)} of {count(s.commission.n_funds)}</dd>
-                  <dt>funds where the Regular plan returned less than its Direct twin</dt>
-                </div>
-                <div>
-                  <dd>{percent(s.commission.median, 2)}</dd>
-                  <dt>typical commission, taken every year from everything you hold</dt>
-                </div>
-                <div>
-                  <dd>{count(s.plans.regular.ahead)} of {count(s.plans.regular.judged)}</dd>
-                  <dt>Regular plans shown to earn it back by beating a mix of index funds</dt>
-                </div>
-              </dl>
-              <p><Link to="/evidence">How each of these was tested</Link></p>
-            </section>
-          )}
-        </Load>
         <section className="proof">
           <div>
-            <h2>Turn off your Wi-Fi and try it</h2>
-            <p className={offline ? "ready on" : "ready"} role="status">{offline ? "Ready. This page now works with no connection." : "Getting ready to work offline…"}</p>
+            <h2>Your statement stays on your device</h2>
+            <p className={offline ? "ready on" : "ready"} role="status">{offline ? "Ready. You can turn off your Wi-Fi and this page still works." : "Getting ready to work offline…"}</p>
           </div>
           <ul className="plain">
-            <li><strong>Your statement is read inside this tab.</strong> It shows your PAN and every purchase you have made, so nobody else should have it, including us.</li>
+            <li><strong>It is read inside this tab.</strong> It shows your PAN and every purchase you have made, so nobody else should have it, including us.</li>
+            <li><strong>Your browser enforces it.</strong> Just before your file is opened, this tab cuts itself off from the internet. The page cannot undo that, and you can test it once your plan is made.</li>
             <li><strong>The page fetches one list of every fund's prices.</strong> It is the same for everyone, so asking for it does not reveal which funds are yours.</li>
-            <li><strong>Your browser enforces it.</strong> The page is only allowed to connect to this site, and it sends nothing while it reads your statement or makes your plan.</li>
           </ul>
         </section>
-        <p>No statement to hand? <Link to="/estimate">Type in your funds for a quick estimate</Link></p>
+        <NextStep title="Not ready to open a statement?" to="/estimate" action="Check my cost">
+          Type in your funds and rough amounts to see what commission takes. You can come back for the plan later.
+        </NextStep>
       </div>
     </>
   );
 }
 
-export function Plan() {
-  const kept = useContext(Kept);
-  const [loaded, setLoaded] = useKept<Loaded | null>("statement", null);
-  const change = (next: Loaded | null) => {
-    kept.clear(); // Another statement starts with its own settings.
-    wipe(() => setLoaded(next));
-  };
-  return loaded ? <Result loaded={loaded} onClose={() => change(null)} /> : <Landing onLoad={change} />;
+export function Plan({ loaded, onLoad }: { loaded: Loaded | null; onLoad: (next: Loaded | null) => void }) {
+  useTitle(loaded ? "Your switch plan" : "Make your switch plan");
+  return loaded ? <Result loaded={loaded} onClose={() => leave(() => onLoad(null))} /> : <Landing onLoad={onLoad} />;
 }

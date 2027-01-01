@@ -7,8 +7,8 @@ it. The *Direct* plan holds the same shares under the same manager and does not.
 other counts as a sale, so people who know about the commission still put it off for fear of the tax.
 
 Drop in your account statement and Quantara tells you which units to switch, in which folio, and when.
-The statement is read in your browser and never uploaded. Turn off your Wi-Fi once the page has loaded and
-it still works.
+The statement is read in your browser and never uploaded. Before it is opened, the tab blocks its own network
+requests, and a button lets you test that. [How the privacy works, and its limits](docs/PRIVACY.md).
 
 ![₹10 lakh in the two plans of one real fund ended ₹13.3 lakh apart](docs/landing.png)
 
@@ -22,6 +22,16 @@ it still works.
   that is taxable gain filled in.
 
 ![A switch plan made from the sample statement](docs/plan.png)
+
+## Finding your way
+
+| Page | What it is for |
+|---|---|
+| **Home** | What the problem is, which plan you have, and where to start |
+| **My cost** | Type in your funds and see what commission takes. No statement needed |
+| **My plan** | Open your statement, then follow the steps. Options, your funds and the privacy test each have their own part |
+| **Funds** | Look up any fund's commission and record |
+| **Proof** | Four questions about the claims here, each answered first and then shown in full |
 
 ## Why it needs working out
 
@@ -65,7 +75,10 @@ April 2006 to November 2026 and including 229 equity funds that no longer exist.
 | Is it ever the better deal? | **No.** Regular returned less in all 531 funds that could be compared |
 | Do managers earn it back? | **Not provably.** 0 of 331 Regular plans beat their mix of index funds by more than luck |
 
-The Evidence page shows every test behind these answers, including the ones that weaken them.
+That test is strict. It would find 58% of managers who are really 5% a year ahead, but only 14% of those 3% ahead.
+Some managers probably do have skill. The data cannot say which, and the commission is certain.
+
+The Proof page shows every test behind these answers, including the ones that weaken them.
 
 ## Run it
 
@@ -75,13 +88,16 @@ You need [uv](https://docs.astral.sh/uv/) and Node 22. There are no accounts and
 uv sync
 npm --prefix frontend ci && npm --prefix frontend run build
 uv run quantara ingest   # about 250 small files from AMFI, a few minutes; safe to interrupt
-uv run quantara build    # under a minute
+uv run quantara build    # under a minute; refuses to publish if a check fails
 uv run quantara serve    # http://127.0.0.1:8000
 ```
 
+Two more commands test the data itself: `quantara verify` rebuilds everything and confirms the published numbers,
+and `quantara audit` checks whether the source has rewritten its history.
+
 Or with Docker: `docker compose run --rm refresh`, then `docker compose up web`.
 
-No statement to hand? **Try a sample** uses a made-up investor with real funds and real prices.
+No statement to hand? **See an example plan** on the home page uses a made-up investor with real funds and real prices.
 
 ## How it works
 
@@ -106,6 +122,9 @@ uv run pytest                   # builds a small fake fund industry with known a
 uv run ruff check src tests scripts && uv run mypy
 npm --prefix frontend test      # includes the 200 graded portfolios
 ```
+
+To test the privacy claims in a real browser, with the site running:
+`node scripts/check_privacy.mjs http://127.0.0.1:8000 <path to Chrome>`
 
 After changing the API: `uv run quantara openapi > frontend/openapi.json && npm --prefix frontend run types`.
 After a Budget: update `frontend/src/tax.ts` and the rates in `tests/planner_reference.py`, then run

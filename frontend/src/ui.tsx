@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Verdict } from "./api";
+import { CutOff } from "./guide";
+import { isSealed } from "./seal";
 
 const VERDICTS: Record<Verdict, { label: string; color: string; mark: ReactNode }> = {
-  ahead: { label: "Beats its index mix", color: "var(--good)", mark: <path d="M3 7.5 6 10.5 11 4" /> },
-  unproven: { label: "Can't tell from luck", color: "var(--axis)", mark: <path d="M3 7h8" /> },
-  behind: { label: "Trails its index mix", color: "var(--critical)", mark: <path d="M4 4l6 6M10 4l-6 6" /> },
+  ahead: { label: "Beats index funds", color: "var(--good)", mark: <path d="M3 7.5 6 10.5 11 4" /> },
+  unproven: { label: "Could be luck", color: "var(--axis)", mark: <path d="M3 7h8" /> },
+  behind: { label: "Trails index funds", color: "var(--critical)", mark: <path d="M4 4l6 6M10 4l-6 6" /> },
 };
 
 export function VerdictMark({ verdict }: { verdict: Verdict }) {
@@ -20,13 +22,18 @@ export function VerdictMark({ verdict }: { verdict: Verdict }) {
   );
 }
 
+/** Why something is missing. While a statement is open the reason is always the same, and so is the way out. */
+export function Problem({ children }: { children: string }) {
+  return isSealed() ? <CutOff /> : <p className="notice" role="alert">{children}</p>;
+}
+
 /** `page` is for a whole page that waits on one answer: it brings its own layout. */
 export function Load<T>({ state, page = false, children }: {
   state: { data?: T; error?: string; loading: boolean };
   page?: boolean;
   children: (data: T) => ReactNode;
 }) {
-  const wait = state.error ? <p className="notice" role="alert">{state.error}</p> : !state.data ? <p className="dim">Loading…</p> : null;
+  const wait = state.error ? <Problem>{state.error}</Problem> : !state.data ? <p className="dim">Loading…</p> : null;
   if (wait || !state.data) return page ? <Hero field="plain">{wait}</Hero> : wait;
   if (page) return <>{children(state.data)}</>;
   return <div className={state.loading ? "stack busy" : "stack"}>{children(state.data)}</div>;
@@ -61,7 +68,7 @@ const still = () => typeof matchMedia !== "function" || matchMedia("(prefers-red
 export function wipe(change: () => void): void {
   const update = () => {
     flushSync(change);
-    window.scrollTo?.(0, 0);
+    window.scrollTo?.({ top: 0, behavior: "instant" });
   };
   if (still() || !document.startViewTransition) update();
   else document.startViewTransition(update);

@@ -4,8 +4,11 @@ A fund's Regular and Direct plans hold the same shares under the same manager. T
 is the commission paid out of the Regular plan, so the gap in their returns is its true cost.
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 from numpy.typing import NDArray
+from scipy import stats
 
 Array = NDArray[np.float64]
 
@@ -21,6 +24,37 @@ def annual_gap(direct: Array, regular: Array, recent: int = RECENT) -> Array:
     with np.errstate(invalid="ignore", divide="ignore"):
         yearly = np.expm1(ratio.sum(axis=0) / n * 12)
     return np.asarray(np.where(n >= 12, yearly, np.nan), dtype=np.float64)
+
+
+@dataclass(frozen=True)
+class Steadiness:
+    """How well a fund's commission three years ago told what it charged since."""
+
+    n_funds: int
+    before: float  # The typical fund's commission then.
+    after: float
+    typical_miss: float  # Half of the funds changed by less than this.
+    large_miss: float  # Nine funds in ten changed by less than this.
+    correlation: float
+
+
+def steadiness(direct: Array, regular: Array, recent: int = RECENT) -> Steadiness:
+    """A plan made today relies on commission staying as it is, so that is tested on the past."""
+    then = annual_gap(direct[:-recent], regular[:-recent], recent)
+    now = annual_gap(direct, regular, recent)
+    both = np.isfinite(then) & np.isfinite(now)
+    if both.sum() < 3:
+        raise RuntimeError("Not enough history to test whether commission is steady.")
+    then, now = then[both], now[both]
+    miss = np.abs(now - then)
+    return Steadiness(
+        int(both.sum()),
+        float(np.median(then)),
+        float(np.median(now)),
+        float(np.median(miss)),
+        float(np.quantile(miss, 0.9)),
+        float(stats.spearmanr(then, now).statistic),
+    )
 
 
 def sip_value(monthly: float, yearly_return: float, years: int) -> float:

@@ -135,7 +135,7 @@ export function peopleOn(statement: Statement, funds: PlannedFund[], today: stri
   const byIsin = new Map(funds.flatMap((f) => f.plans.map((p) => [p.isin, f] as const)));
   const people = new Map<string, Person>();
   for (const scheme of statement.schemes) {
-    const id = scheme.pan || scheme.holder;
+    const id = scheme.owner || scheme.holder;
     const person = people.get(id) ?? { id, name: scheme.holder, positions: [], allowanceUsed: 0 };
     person.name ||= scheme.holder;
     people.set(id, person);

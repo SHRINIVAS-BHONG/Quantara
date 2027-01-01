@@ -28,8 +28,8 @@ export interface Scheme {
   isin: string | null;
   name: string;
   folio: string;
-  /** Tax is worked out for each person, so holdings are kept apart by PAN. */
-  pan: string;
+  /** Which person on the statement: "1", "2" and so on. Told apart by PAN, which is then thrown away. */
+  owner: string;
   holder: string;
   opening: number;
   closing: number;
@@ -183,6 +183,8 @@ export function parseStatement(pages: Word[][]): Statement {
   const period = PERIOD.exec(text);
 
   const schemes: Scheme[] = [];
+  const owners = new Map<string, string>([["", ""]]);
+  const ownerOf = (pan: string) => owners.get(pan) ?? owners.set(pan, String(owners.size)).get(pan)!;
   let [folio, pan, holder] = ["", "", ""];
   let heading: string[] | null = null; // The lines between one fund's closing balance and the next one's opening.
   let scheme: Scheme | null = null;
@@ -209,7 +211,7 @@ export function parseStatement(pages: Word[][]): Statement {
       if (opening && heading) {
         const isin = ISIN.exec(heading.join(" "))?.[0] ?? null;
         scheme = {
-          isin, name: nameIn(heading), folio, pan, holder, opening: toNumber(opening[1]!), closing: NaN,
+          isin, name: nameIn(heading), folio, owner: ownerOf(pan), holder, opening: toNumber(opening[1]!), closing: NaN,
           price: null, pricedOn: null, rows: [], addsUp: true,
         };
         schemes.push(scheme);

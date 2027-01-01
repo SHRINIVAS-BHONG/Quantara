@@ -38,7 +38,7 @@ test.each([false, true])("rows are read under headings stacked over several line
     .close("6.000");
   const [scheme] = parseStatement([made.words]).schemes;
   expect(scheme).toMatchObject({
-    name: "Star Fund - Regular Plan - Growth", folio: "123/45", pan: "AAAAA1111A", holder: "First Person",
+    name: "Star Fund - Regular Plan - Growth", folio: "123/45", owner: "1", holder: "First Person",
     closing: 6, price: 150, pricedOn: "2026-11-30", addsUp: true,
   });
   expect(scheme!.rows.map((r) => [r.date, r.amount, r.units])).toEqual([
@@ -153,7 +153,7 @@ test("month-end instalments are not counted twice, and stopped ones not at all",
 });
 
 test("a reversal that matches nothing is not guessed at", () => {
-  const base = { isin: null, name: "", folio: "", pan: "", holder: "", opening: 0, closing: 7, price: null, pricedOn: null, addsUp: true };
+  const base = { isin: null, name: "", folio: "", owner: "", holder: "", opening: 0, closing: 7, price: null, pricedOn: null, addsUp: true };
   const row = (units: number, text: string) => ({ date: "2020-01-01", text, amount: units * 10, units, balance: null });
   expect(replay({ ...base, rows: [row(10, "Purchase"), row(-3, "Reversal")] }).why).not.toBeNull();
 });

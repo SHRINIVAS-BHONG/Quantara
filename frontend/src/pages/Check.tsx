@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { useApi, type FundCard, type FundPage, type Summary } from "../api";
+import { useApi, type PlannedFund, type Summary } from "../api";
 import { LineChart } from "../charts";
 import { count, month, percent, rupees, rupeesRound } from "../format";
 import { FundFinder } from "../FundFinder";
+import { NextStep, useTitle, Way } from "../guide";
+import { useFunds } from "../offline";
 import { commissionCost, futureValue, load, save, type Holding } from "../project";
-import { Hero, Load, Running, Slider, VerdictMark } from "../ui";
+import { Hero, Load, Running, Slider } from "../ui";
 
 const LIMIT = 50;
 
@@ -43,23 +45,24 @@ function Growing({ parts, years, growth }: { parts: { value: number; monthly: nu
 }
 
 export function Check() {
+  useTitle("My cost");
   const summary = useApi<Summary>("/api/summary");
   const [holdings, setHoldings] = useState<Holding[]>(() => load());
   const [years, setYears] = useState(15);
   const [growth, setGrowth] = useState(10);
   useEffect(() => save(holdings), [holdings]);
 
-  const ids = holdings.map((h) => `ids=${h.id}`).join("&");
-  const details = useApi<FundPage>(`/api/funds?status=all&limit=${LIMIT}&${ids || "ids=0"}`);
-  const known = new Map(details.data?.items.map((f) => [f.fund_id, f]));
+  // The whole list is fetched and looked up here, so the server never learns which funds were added.
+  const { funds, error } = useFunds();
+  const known = new Map(funds?.map((f) => [f.fund_id, f]));
 
   const change = (id: number, patch: Partial<Holding>) =>
     setHoldings((all) => all.map((h) => (h.id === id ? { ...h, ...patch } : h)));
-  const add = (fund: FundCard) =>
+  const add = (fund: PlannedFund) =>
     setHoldings((all) =>
       all.length >= LIMIT || all.some((h) => h.id === fund.fund_id)
         ? all
-        : [...all, { id: fund.fund_id, plan: fund.has_regular ? "regular" : "direct", value: 0, monthly: 5000 }],
+        : [...all, { id: fund.fund_id, plan: fund.plans.some((p) => p.plan === "regular") ? "regular" : "direct", value: 0, monthly: 5000 }],
     );
 
   const costs = holdings.map((h) => {
@@ -83,8 +86,9 @@ export function Check() {
   return (
     <>
       <Hero field="regular">
+        <Way at={1} />
         <h1>What is your mutual fund really costing you?</h1>
-        <p className="lede">Add the funds you own. A rough value is enough, and nothing you type leaves this browser.</p>
+        <p className="lede">Add the funds you own. A rough value is enough, and neither your funds nor your amounts leave this browser.</p>
         <FundFinder label="Add a fund you own" placeholder="Add a fund you own, such as HDFC Flexi Cap" onPick={add} />
       </Hero>
       <div className="shell stack">
@@ -110,6 +114,7 @@ export function Check() {
       ) : (
         <>
           <section>
+            {error && <p className="notice" role="alert">{error}</p>}
             <div className="scroll">
               <table className="cards">
                 <thead>
@@ -120,15 +125,13 @@ export function Check() {
                     <th className="num">Monthly SIP (₹)</th>
                     <th className="num">Commission a year</th>
                     <th className="num">Cost over {years} years</th>
-                    <th>Manager's record</th>
                     <th aria-label="Remove" />
                   </tr>
                 </thead>
                 <tbody>
                   {holdings.map((h, i) => {
                     const fund = known.get(h.id);
-                    const name = fund?.name ?? "Loading…";
-                    const verdict = h.plan === "direct" ? fund?.direct_verdict : fund?.regular_verdict;
+                    const name = fund?.name ?? (funds ? "A fund that is no longer open" : "Loading…");
                     const cost = costs[i];
                     return (
                       <tr key={h.id}>
@@ -142,8 +145,7 @@ export function Check() {
                         <td className="num" data-label="Value today (₹)"><Amount label={`Value today of ${name}`} value={h.value} onChange={(value) => change(h.id, { value })} /></td>
                         <td className="num" data-label="Monthly SIP (₹)"><Amount label={`Monthly SIP in ${name}`} value={h.monthly} onChange={(monthly) => change(h.id, { monthly })} /></td>
                         <td className="num" data-label="Commission a year">{h.plan === "direct" ? "None" : fund?.commission != null ? percent(fund.commission, 2) : "Unknown"}</td>
-                        <td className="num" data-label={`Cost over ${years} years`}>{cost ? rupees(cost.total) : fund ? "Unknown" : "…"}</td>
-                        <td data-label="Manager's record">{verdict ? <VerdictMark verdict={verdict} /> : <span className="dim">Not judged</span>}</td>
+                        <td className="num" data-label={`Cost over ${years} years`}>{cost ? rupees(cost.total) : funds ? "Unknown" : "…"}</td>
                         <td><button className="link" aria-label={`Remove ${name}`} onClick={() => setHoldings((all) => all.filter((x) => x.id !== h.id))}>Remove</button></td>
                       </tr>
                     );
@@ -151,6 +153,7 @@ export function Check() {
                 </tbody>
               </table>
             </div>
+            <p className="dim small" style={{ marginTop: 14 }}>Not sure which plan you have? If the fund's name on your statement does not say Direct, it is Regular.</p>
           </section>
 
           <section className="weigh">
@@ -171,19 +174,26 @@ export function Check() {
             <section>
               <h2>What you can do about it</h2>
               <ul className="plain" style={{ marginTop: 10 }}>
-                <li>New money is the easy part. Point your next SIP at the Direct plan of the same fund, on the fund house's own site or any platform that offers Direct plans. Nothing is sold, so there is no tax.</li>
-                <li>Moving money already invested counts as a sale, so tax can be due. There is no exit load between plans of the same fund. <Link to="/">Your statement shows which units to switch, and when</Link>.</li>
-                <li>Commission pays for advice. If your distributor gives you advice you value, compare it with the amount above.</li>
+                <li><strong>New money is the easy part.</strong> Point your next SIP at the Direct plan of the same fund, on the fund house's own site or any platform that offers Direct plans. Nothing is sold, so there is no tax.</li>
+                <li><strong>Money already invested needs a plan.</strong> Moving it counts as a sale, so tax can be due. Spreading it out can avoid most of that tax.</li>
+                <li><strong>Commission pays for advice.</strong> If your distributor gives you advice you value, compare it with the amount above.</li>
               </ul>
             </section>
           )}
         </>
       )}
+      {holdings.length > 0 && !regular ? (
+        <NextStep title="You are already in Direct plans" to="/funds" action="Look up a fund">There is no commission to stop. You can still check how each manager has done against index funds.</NextStep>
+      ) : (
+        <NextStep title="Next: find out which units to switch" to="/plan" action="Make my plan" or={{ to: "/plan?example", action: "See an example plan" }}>
+          Your statement shows every purchase, so the plan can pick the units and dates that cost the least tax.
+        </NextStep>
+      )}
       <Load state={summary}>
         {(s) => (
           <p className="dim small">
-            Amounts you enter stay in this browser and are never sent anywhere. Prices are from AMFI, up to{" "}
-            {month(s.as_of)}. Growth is your assumption, not a forecast. This is information, not financial advice.
+            The funds and amounts you enter stay in this browser and are never sent anywhere. Prices are from AMFI, up to{" "}
+            {month(s.as_of)}. Growth is your assumption, not a forecast.
           </p>
         )}
       </Load>

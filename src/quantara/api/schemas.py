@@ -126,10 +126,48 @@ class CategoryRow(BaseModel):
     regular_ahead: int
 
 
+class PowerRow(BaseModel):
+    edge: float = Field(description="True yearly edge given to one fund in ten")
+    found: float = Field(description="Share of those funds the test then finds")
+    false_share: float
+
+
+class Steadiness(BaseModel):
+    n_funds: int
+    before: float
+    after: float
+    typical_miss: float
+    large_miss: float
+    correlation: float
+
+
+class Check(BaseModel):
+    name: str
+    passed: bool
+    found: str
+    limit: str
+
+
+class Lineage(BaseModel):
+    files: int
+    inputs: str = Field(description="SHA-256 over the hashes of every raw file")
+    results: str = Field(description="SHA-256 over every published value")
+
+
+class SourceFile(BaseModel):
+    file: str
+    bytes: int
+    sha256: str
+
+
 class Evidence(BaseModel):
     backtest: Backtest
     sensitivity: list[SensitivityRow]
     categories: list[CategoryRow]
+    power: list[PowerRow]
+    steadiness: Steadiness
+    checks: list[Check]
+    lineage: Lineage
 
 
 class FundCard(BaseModel):
@@ -201,6 +239,9 @@ class PlannedFund(BaseModel):
     fund_id: int
     name: str
     category: str
+    search: str = Field(description="Current and older names, without spaces or punctuation")
     commission: float | None
+    regular_verdict: Verdict | None
+    direct_verdict: Verdict | None
     taxed_as_equity: bool
     plans: list[PlanOnStatement]

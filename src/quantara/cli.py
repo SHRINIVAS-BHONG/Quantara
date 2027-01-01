@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from typing import Annotated
 
 import structlog
 import typer
@@ -27,11 +28,43 @@ def ingest() -> None:
 
 
 @app.command()
-def build() -> None:
-    """Measure costs and skill, run the backtests and publish a new snapshot."""
+def build(
+    force: Annotated[bool, typer.Option(help="Publish even if a check fails.")] = False,
+) -> None:
+    """Measure costs and skill, check the result and publish a new snapshot."""
     from quantara.analytics.build import build as run_build
+    from quantara.analytics.gates import GateError
 
-    typer.echo(run_build(get_settings()))
+    try:
+        typer.echo(run_build(get_settings(), force=force))
+    except GateError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+
+
+@app.command()
+def verify() -> None:
+    """Rebuild from the raw files and confirm that the published numbers come out the same."""
+    from quantara.analytics.build import verify as run_verify
+
+    if different := run_verify(get_settings()):
+        typer.echo("\n".join(different), err=True)
+        raise typer.Exit(1)
+    typer.echo("Every source file and every published number matches.")
+
+
+@app.command()
+def audit(months: Annotated[int, typer.Option(min=1, max=24)] = 5) -> None:
+    """Download random past months again and compare them with the stored files."""
+    from quantara.ingest.pipeline import audit as run_audit
+
+    found = asyncio.run(run_audit(get_settings(), months))
+    for r in found:
+        typer.echo(
+            f"{r.month}: {r.plans} plans, {r.changed} changed, {r.missing} missing, {r.added} added"
+        )
+    if any(r.changed or r.missing or r.added for r in found):
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -39,7 +72,8 @@ def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     """Serve the API, and the dashboard if it has been built."""
     import uvicorn
 
-    uvicorn.run("quantara.api.app:create_app", factory=True, host=host, port=port)
+    # No access log: it would record which funds each address looked at.
+    uvicorn.run("quantara.api.app:create_app", factory=True, host=host, port=port, access_log=False)
 
 
 @app.command()

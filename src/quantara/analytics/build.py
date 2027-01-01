@@ -11,7 +11,7 @@ import polars as pl
 import structlog
 from numpy.typing import NDArray
 
-from quantara.analytics import backtest, costs, skill
+from quantara.analytics import backtest, costs, gates, skill
 from quantara.analytics.blend import fit_eras
 from quantara.analytics.lookup import build_lookup
 from quantara.analytics.panel import YARDSTICKS, passive_returns, wide
@@ -24,13 +24,15 @@ from quantara.analytics.universe import (
     load_prices,
 )
 from quantara.config import Settings
-from quantara.warehouse.snapshot import publish
+from quantara.warehouse import lineage
+from quantara.warehouse.snapshot import NoSnapshotError, Snapshot, publish
 
 log = structlog.get_logger(__name__)
 Array = NDArray[np.float64]
 
 DIRECT_SINCE = "2013-02"  # Direct plans began in January 2013, so this is their first full month.
 ERA_MONTHS = 24
+PLANTED_EDGES = (0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08)
 SIP_MONTHLY, SIP_YEARS, SIP_GROWTH = 10_000, 20, 0.10
 
 
@@ -209,6 +211,8 @@ def analyse(
             "backtest": asdict(tested),
             "sensitivity": varied,
             "categories": _categories(alive),
+            "power": [asdict(p) for p in skill.power(plans["regular"].excess, PLANTED_EDGES)],
+            "steadiness": asdict(costs.steadiness(direct, regular)),
         },
     }  # fmt: skip
     return tables, reports
@@ -308,7 +312,16 @@ def _categories(alive: pl.DataFrame) -> list[dict[str, Any]]:
     )
 
 
-def build(settings: Settings) -> str:
+@dataclass(frozen=True)
+class Built:
+    tables: dict[str, pl.DataFrame]
+    reports: dict[str, Any]
+    checks: list[gates.Check]
+
+
+def prepare(settings: Settings, previous: dict[str, Any] | None = None) -> Built:
+    """Everything a snapshot holds, worked out from the raw files alone."""
+    files = lineage.sources(settings.nav_dir, settings.names_file)
     prices = load_prices(settings.nav_dir)
     yardsticks = [code for y in YARDSTICKS for code in y.codes]
     names = load_names(settings.names_file)
@@ -319,6 +332,57 @@ def build(settings: Settings) -> str:
     alive = tables["funds"].filter(pl.col("alive"))
     tables["plans"] = build_lookup(settings.nav_dir, universe.months[-1], alive, names)
     log.info("build.lookup", isins=tables["plans"].height, funds=alive.height)
-    version = publish(settings.snapshot_dir, tables, reports)
-    log.info("build.published", version=version)
+    checks = gates.inspect(prices, universe.returns.height, tables, reports["summary"], previous)
+    tables["sources"] = files
+    results = lineage.fingerprint(tables, reports)
+    # Added last, because these describe the build and are not part of its results.
+    reports["evidence"] |= {
+        "checks": [asdict(c) for c in checks],
+        "lineage": {
+            "files": files.height, "inputs": lineage.inputs(files), "results": results,
+        },
+    }  # fmt: skip
+    return Built(tables, reports, checks)
+
+
+def build(settings: Settings, *, force: bool = False) -> str:
+    try:
+        last = Snapshot(settings.snapshot_dir)
+        previous = last.report("summary")
+        last.close()
+    except NoSnapshotError:
+        previous = None
+    built = prepare(settings, previous)
+    failed = [c for c in built.checks if not c.passed]
+    for check in failed:
+        log.error("build.check_failed", check=check.name, found=check.found, limit=check.limit)
+    if failed and not force:
+        raise gates.GateError(failed)
+    version = publish(settings.snapshot_dir, built.tables, built.reports)
+    log.info("build.published", version=version, checks=len(built.checks))
     return version
+
+
+def verify(settings: Settings) -> list[str]:
+    """Repeats the published build from the raw files. Returns what differs, so nothing is good."""
+    db = Snapshot(settings.snapshot_dir)
+    try:
+        recorded = {r["file"]: r["sha256"] for r in db.query("SELECT file, sha256 FROM sources")}
+        published = db.report("evidence")["lineage"]["results"]
+    finally:
+        db.close()
+    files = lineage.sources(settings.nav_dir, settings.names_file)
+    found = dict(files.select("file", "sha256").rows())
+
+    def state(name: str) -> str:
+        return "missing" if name not in found else "changed" if name in recorded else "new"
+
+    different = [
+        f"{name}: {state(name)}"
+        for name in sorted(recorded.keys() | found.keys())
+        if recorded.get(name) != found.get(name)
+    ]
+    if different:
+        return different  # Different files give different results, so there is nothing to compare.
+    repeated = prepare(settings).reports["evidence"]["lineage"]["results"]
+    return [] if repeated == published else [f"results: {repeated} instead of {published}"]

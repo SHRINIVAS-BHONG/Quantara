@@ -4,7 +4,7 @@ import { signed, ticks } from "./format";
 
 export type Domain = [low: number, high: number];
 
-/** One scale for a set of intervals, always including zero, where a fund only matches its index mix. */
+/** One scale for a set of intervals, always including zero, where a fund only matches index funds. */
 export function domainOf(intervals: Interval[]): Domain {
   const low = Math.min(0, ...intervals.map((i) => i.low));
   const high = Math.max(0, ...intervals.map((i) => i.high));

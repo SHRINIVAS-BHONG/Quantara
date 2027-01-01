@@ -63,6 +63,29 @@
         }
       }
     },
+    "/api/sources": {
+      "get": {
+        "summary": "Sources",
+        "description": "The raw files behind this snapshot, so anyone can check they have the same ones.",
+        "operationId": "sources_api_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceFile"
+                  },
+                  "type": "array",
+                  "title": "Response Sources Api Sources Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/funds": {
       "get": {
         "summary": "Funds",
@@ -383,6 +406,34 @@
         ],
         "title": "CategoryRow"
       },
+      "Check": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "found": {
+            "type": "string",
+            "title": "Found"
+          },
+          "limit": {
+            "type": "string",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "passed",
+          "found",
+          "limit"
+        ],
+        "title": "Check"
+      },
       "Commission": {
         "properties": {
           "median": {
@@ -436,13 +487,37 @@
             },
             "type": "array",
             "title": "Categories"
+          },
+          "power": {
+            "items": {
+              "$ref": "#/components/schemas/PowerRow"
+            },
+            "type": "array",
+            "title": "Power"
+          },
+          "steadiness": {
+            "$ref": "#/components/schemas/Steadiness"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "lineage": {
+            "$ref": "#/components/schemas/Lineage"
           }
         },
         "type": "object",
         "required": [
           "backtest",
           "sensitivity",
-          "categories"
+          "categories",
+          "power",
+          "steadiness",
+          "checks",
+          "lineage"
         ],
         "title": "Evidence"
       },
@@ -1023,6 +1098,31 @@
         ],
         "title": "Interval"
       },
+      "Lineage": {
+        "properties": {
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "inputs": {
+            "type": "string",
+            "title": "Inputs",
+            "description": "SHA-256 over the hashes of every raw file"
+          },
+          "results": {
+            "type": "string",
+            "title": "Results",
+            "description": "SHA-256 over every published value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files",
+          "inputs",
+          "results"
+        ],
+        "title": "Lineage"
+      },
       "MixPart": {
         "properties": {
           "label": {
@@ -1260,6 +1360,11 @@
             "type": "string",
             "title": "Category"
           },
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "Current and older names, without spaces or punctuation"
+          },
           "commission": {
             "anyOf": [
               {
@@ -1270,6 +1375,38 @@
               }
             ],
             "title": "Commission"
+          },
+          "regular_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ahead",
+                  "behind",
+                  "unproven"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Verdict"
+          },
+          "direct_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ahead",
+                  "behind",
+                  "unproven"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Verdict"
           },
           "taxed_as_equity": {
             "type": "boolean",
@@ -1288,7 +1425,10 @@
           "fund_id",
           "name",
           "category",
+          "search",
           "commission",
+          "regular_verdict",
+          "direct_verdict",
           "taxed_as_equity",
           "plans"
         ],
@@ -1309,6 +1449,31 @@
           "regular"
         ],
         "title": "Plans"
+      },
+      "PowerRow": {
+        "properties": {
+          "edge": {
+            "type": "number",
+            "title": "Edge",
+            "description": "True yearly edge given to one fund in ten"
+          },
+          "found": {
+            "type": "number",
+            "title": "Found",
+            "description": "Share of those funds the test then finds"
+          },
+          "false_share": {
+            "type": "number",
+            "title": "False Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edge",
+          "found",
+          "false_share"
+        ],
+        "title": "PowerRow"
       },
       "Quality": {
         "properties": {
@@ -1373,6 +1538,67 @@
           "regular_ahead"
         ],
         "title": "SensitivityRow"
+      },
+      "SourceFile": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "bytes",
+          "sha256"
+        ],
+        "title": "SourceFile"
+      },
+      "Steadiness": {
+        "properties": {
+          "n_funds": {
+            "type": "integer",
+            "title": "N Funds"
+          },
+          "before": {
+            "type": "number",
+            "title": "Before"
+          },
+          "after": {
+            "type": "number",
+            "title": "After"
+          },
+          "typical_miss": {
+            "type": "number",
+            "title": "Typical Miss"
+          },
+          "large_miss": {
+            "type": "number",
+            "title": "Large Miss"
+          },
+          "correlation": {
+            "type": "number",
+            "title": "Correlation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n_funds",
+          "before",
+          "after",
+          "typical_miss",
+          "large_miss",
+          "correlation"
+        ],
+        "title": "Steadiness"
       },
       "StrategyResult": {
         "properties": {

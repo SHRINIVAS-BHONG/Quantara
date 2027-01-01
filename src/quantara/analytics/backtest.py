@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy import stats
 
 from quantara.analytics.blend import fit_all
 from quantara.analytics.skill import estimate
@@ -82,13 +83,20 @@ def _hold(future: Array, group: NDArray[np.str_]) -> Array:
     return _compound(filled)
 
 
-def _year_interval(yearly: Sequence[float], seed: int = 0, resamples: int = 5000) -> Interval:
-    """Years are the independent unit: funds in one year share one market."""
+def _year_interval(yearly: Sequence[float], tested: int = 1) -> Interval:
+    """Years are the independent unit: funds in one year share one market.
+
+    There are few of them, so this uses Student's t, where resampling gives ranges that are too
+    narrow. When several strategies are `tested` side by side, the ranges are widened so that all
+    of them hold together 95% of the time. Otherwise trying more strategies would find a winner.
+    """
     values = np.asarray(yearly, dtype=np.float64)
-    rng = np.random.default_rng(seed)
-    means = values[rng.integers(0, len(values), (resamples, len(values)))].mean(axis=1)
-    low, high = np.percentile(means, [2.5, 97.5])
-    return Interval(float(values.mean()), float(low), float(high))
+    mean = float(values.mean())
+    if len(values) < 2:
+        return Interval(mean, float("-inf"), float("inf"))
+    error = values.std(ddof=1) / np.sqrt(len(values))
+    reach = float(stats.t.ppf(1 - 0.025 / tested, len(values) - 1) * error)
+    return Interval(mean, mean - reach, mean + reach)
 
 
 def walk_forward(
@@ -152,8 +160,8 @@ def walk_forward(
         [
             StrategyResult(
                 s,
-                _year_interval(peers[s]),
-                _year_interval(index[s]),
+                _year_interval(peers[s], len(STRATEGIES)),
+                _year_interval(index[s], len(STRATEGIES)),
                 sum(v > 0 for v in peers[s]),
                 len(years),
                 picks[s],

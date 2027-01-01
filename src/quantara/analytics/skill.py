@@ -4,8 +4,10 @@
 2. Moderate the variance towards the population's, so a short calm run does not look certain.
 3. Control the false discovery rate across every fund tested (Benjamini-Hochberg).
 4. Check the whole procedure on histories from which all skill has been removed.
+5. Put known skill back into those histories, to see how much of it the procedure would miss.
 """
 
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -99,25 +101,68 @@ class LuckTest:
     strong: list[int]  # Funds with t > 2, before the correction for testing many funds.
 
 
-def luck_only(excess: Array, *, runs: int = 200, block: int = 3, seed: int = 0) -> LuckTest:
+def _replays(excess: Array, runs: int, block: int, rng: np.random.Generator) -> Iterator[Array]:
     """Removes each fund's average excess, then replays history in random three-month blocks.
 
     All funds are resampled over the same months, because managers who hold the same shares get
     lucky together, and that is what makes many false winners appear at once.
     """
-    rng = np.random.default_rng(seed)
     skill_free = excess - np.nanmean(excess, axis=0)
     months, _ = excess.shape
     floor = np.isfinite(excess).sum(axis=0) / 2
-    out = LuckTest([], [], [])
     for _ in range(runs):
         starts = rng.integers(0, months, size=months // block + 1)
         rows = ((starts[:, None] + np.arange(block)) % months).ravel()[:months]
         sample = skill_free[rows]
-        sample = sample[:, np.isfinite(sample).sum(axis=0) >= np.maximum(floor, 12)]
+        yield sample[:, np.isfinite(sample).sum(axis=0) >= np.maximum(floor, 12)]
+
+
+def luck_only(excess: Array, *, runs: int = 200, block: int = 3, seed: int = 0) -> LuckTest:
+    """What the method finds in histories where nobody has any skill."""
+    out = LuckTest([], [], [])
+    for sample in _replays(excess, runs, block, np.random.default_rng(seed)):
         n, _, _, t = _t_statistics(sample)
         df = n - 1 + VARIANCE_PRIOR_DF
         out.ahead.append(int((benjamini_hochberg(stats.t.sf(t, df)) < FDR).sum()))
         out.behind.append(int((benjamini_hochberg(stats.t.cdf(t, df)) < FDR).sum()))
         out.strong.append(int((t > 2).sum()))
     return out
+
+
+@dataclass(frozen=True)
+class Power:
+    """How well the method finds managers who really do have an edge of this size."""
+
+    edge: float  # Per year.
+    found: float  # Share of the skilled managers who are found.
+    false_share: float  # Of the managers called skilled, the share who are not.
+
+
+def power(
+    excess: Array,
+    edges: Sequence[float],
+    *,
+    share: float = 0.1,
+    runs: int = 100,
+    block: int = 3,
+    seed: int = 1,
+) -> list[Power]:
+    """Gives a random `share` of the funds a true edge, and counts how many the method finds.
+
+    Without this, "no manager was found" could mean there are none or that the test is too weak.
+    """
+    rng = np.random.default_rng(seed)
+    found: list[list[float]] = [[] for _ in edges]
+    false: list[list[float]] = [[] for _ in edges]
+    for sample in _replays(excess, runs, block, rng):
+        skilled = np.zeros(sample.shape[1], dtype=bool)
+        chosen = rng.permutation(len(skilled))[: max(1, round(share * len(skilled)))]
+        skilled[chosen] = True
+        for i, edge in enumerate(edges):
+            named = np.array(estimate(sample + skilled * edge / YEAR).verdict) == "ahead"
+            found[i].append(float(named[skilled].mean()))
+            false[i].append(float(named[~skilled].sum() / max(named.sum(), 1)))
+    return [
+        Power(e, float(np.mean(f)), float(np.mean(x)))
+        for e, f, x in zip(edges, found, false, strict=True)
+    ]

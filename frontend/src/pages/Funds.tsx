@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { useApi, type FundPage, type Summary } from "../api";
 import { domainOf, Whisker, WhiskerAxis } from "../charts";
 import { count, month, percent } from "../format";
+import { NextStep, useTitle } from "../guide";
 import { Hero, Load, VerdictMark } from "../ui";
 
 const SIZE = 25;
@@ -11,6 +12,7 @@ const CATEGORIES = [
 ];
 
 export function Funds() {
+  useTitle("Look up a fund");
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("page")) || 0);
   const query = new URLSearchParams({ limit: String(SIZE), offset: String(page * SIZE) });
@@ -35,28 +37,17 @@ export function Funds() {
   return (
     <>
       <Hero field="plain">
-      <Load state={summary}>
-        {({ plans, n_funds, n_closed }) => (
-          <div>
-            <h1>
-              {plans.regular.ahead === 0 ? "None" : count(plans.regular.ahead)} of {count(plans.regular.judged)} Regular
-              plans can be shown to beat a mix of index funds
-            </h1>
-            <p className="lede">
-              With no commission taken out, {count(plans.direct.ahead)} of {count(plans.direct.judged)} Direct plans can.
-              Each fund is compared with the mix of index funds that behaves most like it. All {count(n_funds)} equity
-              funds since 2006 are here, including {count(n_closed)} that have closed.{" "}
-              <Link to="/evidence">How far to trust these counts</Link>
-            </p>
-          </div>
-        )}
-      </Load>
+        <h1>Look up a fund</h1>
+        <p className="lede">
+          See what its Regular plan costs, and whether its manager has done better than index funds.
+          {summary.data && ` All ${count(summary.data.n_funds)} Indian equity funds since 2006 are here, including ${count(summary.data.n_closed)} that have closed.`}
+        </p>
       </Hero>
       <div className="shell stack">
       <div className="filters" role="search">
         <label>
-          Name
-          <input type="search" value={params.get("search") ?? ""} onChange={(e) => set("search", e.target.value)} />
+          Fund name
+          <input type="search" placeholder="Such as HDFC Flexi Cap" value={params.get("search") ?? ""} onChange={(e) => set("search", e.target.value)} />
         </label>
         <label>
           Category
@@ -78,7 +69,7 @@ export function Funds() {
           <select value={params.get("sort") ?? "name"} onChange={(e) => set("sort", e.target.value)}>
             <option value="name">Name</option>
             <option value="commission">Highest commission</option>
-            <option value="evidence">Strongest evidence of skill</option>
+            <option value="evidence">Best record</option>
           </select>
         </label>
       </div>
@@ -93,14 +84,14 @@ export function Funds() {
           return (
             <section>
               <div className="scroll">
-                <table>
+                <table className="cards">
                   <thead>
                     <tr>
                       <th>Fund</th>
                       <th>Category</th>
                       <th className="num">Commission a year</th>
-                      <th>Direct plan's edge a year, with 95% range<WhiskerAxis domain={domain} /></th>
-                      <th>Direct plan's record</th>
+                      <th>Return a year above index funds<WhiskerAxis domain={domain} /></th>
+                      <th>Manager's record</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -108,16 +99,16 @@ export function Funds() {
                       const interval = span(f);
                       return (
                         <tr key={f.fund_id}>
-                          <td>
+                          <td className="name">
                             <Link to={`/funds/${f.fund_id}`}>{f.name}</Link>
                             {!f.alive && <span className="dim small"> closed {month(f.last_month)}</span>}
                           </td>
-                          <td className="dim">{f.category}</td>
-                          <td className="num">{f.commission == null ? <span className="dim">Unknown</span> : percent(f.commission, 2)}</td>
+                          <td className="dim" data-label="Category">{f.category}</td>
+                          <td className="num" data-label="Commission a year">{f.commission == null ? <span className="dim">Unknown</span> : percent(f.commission, 2)}</td>
                           <td className="whisker">
                             {interval && <Whisker interval={interval} domain={domain} label={f.name} conclusive={f.direct_verdict !== "unproven"} />}
                           </td>
-                          <td>{f.direct_verdict ? <VerdictMark verdict={f.direct_verdict} /> : <span className="dim">Not judged</span>}</td>
+                          <td data-label="Manager's record">{f.direct_verdict ? <VerdictMark verdict={f.direct_verdict} /> : <span className="dim">Not judged</span>}</td>
                         </tr>
                       );
                     })}
@@ -135,10 +126,19 @@ export function Funds() {
           );
         }}
       </Load>
-      <p className="dim small">
-        "Not judged" means under three years of history, no usable Direct plan, or a single-sector fund, which no
-        broad index mix can fairly stand in for.
-      </p>
+      <section>
+        <h2>How to read the record</h2>
+        <p className="sub">Each fund is compared with the mix of index funds that behaves most like it, using its Direct plan. The line is the likely range and the dot is the best estimate.</p>
+        <dl className="meanings">
+          <div><dt><VerdictMark verdict="ahead" /></dt><dd>It did better than index funds by more than luck explains.</dd></div>
+          <div><dt><VerdictMark verdict="unproven" /></dt><dd>Its results are close enough to index funds that luck could explain the difference. Most funds are here.</dd></div>
+          <div><dt><VerdictMark verdict="behind" /></dt><dd>It did worse than index funds by more than luck explains.</dd></div>
+          <div><dt>Not judged</dt><dd>It has under three years of history, no usable Direct plan, or holds a single sector, which index funds cannot fairly stand in for.</dd></div>
+        </dl>
+      </section>
+      <NextStep title="Own one of these in a Regular plan?" to="/estimate" action="Check my cost" or={{ to: "/evidence?part=skill", action: "How managers were tested" }}>
+        Add it with a rough amount to see what the commission takes over the years.
+      </NextStep>
       </div>
     </>
   );

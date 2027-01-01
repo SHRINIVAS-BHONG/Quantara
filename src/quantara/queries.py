@@ -92,7 +92,8 @@ def lookup(db: Snapshot) -> list[Row]:
     funds: dict[int, Row] = {
         f["fund_id"]: f | {"plans": []}
         for f in db.query(
-            "SELECT fund_id, name, category, commission FROM funds "
+            "SELECT fund_id, name, category, search, commission, regular_verdict, direct_verdict "
+            "FROM funds "
             "WHERE fund_id IN (SELECT fund_id FROM plans) ORDER BY fund_id"
         )
     }

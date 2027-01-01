@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sources
+         * @description The raw files behind this snapshot, so anyone can check they have the same ones.
+         */
+        get: operations["sources_api_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/funds": {
         parameters: {
             query?: never;
@@ -146,6 +166,17 @@ export interface components {
             /** Regular Ahead */
             regular_ahead: number;
         };
+        /** Check */
+        Check: {
+            /** Name */
+            name: string;
+            /** Passed */
+            passed: boolean;
+            /** Found */
+            found: string;
+            /** Limit */
+            limit: string;
+        };
         /** Commission */
         Commission: {
             /** Median */
@@ -172,6 +203,12 @@ export interface components {
             sensitivity: components["schemas"]["SensitivityRow"][];
             /** Categories */
             categories: components["schemas"]["CategoryRow"][];
+            /** Power */
+            power: components["schemas"]["PowerRow"][];
+            steadiness: components["schemas"]["Steadiness"];
+            /** Checks */
+            checks: components["schemas"]["Check"][];
+            lineage: components["schemas"]["Lineage"];
         };
         /** Example */
         Example: {
@@ -322,6 +359,21 @@ export interface components {
             /** High */
             high: number;
         };
+        /** Lineage */
+        Lineage: {
+            /** Files */
+            files: number;
+            /**
+             * Inputs
+             * @description SHA-256 over the hashes of every raw file
+             */
+            inputs: string;
+            /**
+             * Results
+             * @description SHA-256 over every published value
+             */
+            results: string;
+        };
         /** MixPart */
         MixPart: {
             /** Label */
@@ -406,8 +458,17 @@ export interface components {
             name: string;
             /** Category */
             category: string;
+            /**
+             * Search
+             * @description Current and older names, without spaces or punctuation
+             */
+            search: string;
             /** Commission */
             commission: number | null;
+            /** Regular Verdict */
+            regular_verdict: ("ahead" | "behind" | "unproven") | null;
+            /** Direct Verdict */
+            direct_verdict: ("ahead" | "behind" | "unproven") | null;
             /** Taxed As Equity */
             taxed_as_equity: boolean;
             /** Plans */
@@ -417,6 +478,21 @@ export interface components {
         Plans: {
             direct: components["schemas"]["PlanTally"];
             regular: components["schemas"]["PlanTally"];
+        };
+        /** PowerRow */
+        PowerRow: {
+            /**
+             * Edge
+             * @description True yearly edge given to one fund in ten
+             */
+            edge: number;
+            /**
+             * Found
+             * @description Share of those funds the test then finds
+             */
+            found: number;
+            /** False Share */
+            false_share: number;
         };
         /** Quality */
         Quality: {
@@ -441,6 +517,30 @@ export interface components {
             regular_funds: number;
             /** Regular Ahead */
             regular_ahead: number;
+        };
+        /** SourceFile */
+        SourceFile: {
+            /** File */
+            file: string;
+            /** Bytes */
+            bytes: number;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** Steadiness */
+        Steadiness: {
+            /** N Funds */
+            n_funds: number;
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
+            /** Typical Miss */
+            typical_miss: number;
+            /** Large Miss */
+            large_miss: number;
+            /** Correlation */
+            correlation: number;
         };
         /** StrategyResult */
         StrategyResult: {
@@ -574,6 +674,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Evidence"];
+                };
+            };
+        };
+    };
+    sources_api_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceFile"][];
                 };
             };
         };

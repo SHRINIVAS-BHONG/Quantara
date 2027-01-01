@@ -24,11 +24,14 @@ flowchart LR
 | `frontend/src/tax.ts` | Every tax rule and rate, in one place |
 | `frontend/src/planner.ts` | The switch plan |
 | `frontend/src/offline.ts` | Fetches everything a plan needs before a statement is chosen |
+| `frontend/src/seal.ts` | Cuts the tab off from the network before a statement is read |
+| `frontend/src/guide.tsx` | What helps a visitor find the way: the three steps, the parts of a long page, and the next step that ends each one |
 | `frontend/src/kept.ts` | Keeps the open plan and its settings while you visit other pages. Memory only: a reload clears it |
 | `frontend/src/visuals` | One file for each picture, drawn from the planner's own output |
 | `src/quantara/ingest` | HTTP client, AMFI parser, resumable download |
 | `src/quantara/analytics` | Commission, skill and backtest. No network or web code |
-| `src/quantara/warehouse` | Published snapshots |
+| `src/quantara/analytics/gates.py` | The checks a build must pass |
+| `src/quantara/warehouse` | Published snapshots, source hashes and the result hash |
 | `src/quantara/api` | HTTP contracts and serving |
 | `tests/planner_reference.py` | The exact solver the planner is graded against |
 
@@ -49,15 +52,21 @@ gap stops the build.
 **Using redundancy to audit the source.** Two plans of one fund must move together. That turns every pair
 into a check on the official data, which is how a mislabelled plan was found.
 
+**A bad build cannot replace a good one.** Checks run on the finished result, before it is published. A failure
+leaves the live snapshot alone. `--force` publishes anyway, and the failed check then shows on the site.
+
+**Every number has a trail.** A snapshot stores the SHA-256 of each source file and one hash over all results, so
+a build can be repeated and compared.
+
 **Immutable snapshots.** Each build writes a new DuckDB file and atomically swaps a pointer. The API never
 sees a half-built state, a bad build is rolled back by editing the pointer, and the version doubles as an
 ETag.
 
 **The statement never leaves the browser.** It holds a PAN and a full financial history, so the safest server
 is one that never sees it. That is why the PDF reader and the planner are TypeScript, not Python. The browser
-fetches the list of every fund, not just the ones owned, so even the request reveals nothing. A
-Content-Security-Policy blocks connections to any other site. All of this is fetched before a statement is
-chosen, so opening one makes no request at all. A test asserts that, and anyone can check it by going offline.
+fetches the list of every fund, not just the ones owned, so even the request reveals nothing. All
+of this is fetched before a statement is chosen. The tab then adds a policy to itself that blocks every request,
+which the browser will not let it undo. See [PRIVACY.md](PRIVACY.md) for the details and the limits.
 
 **One colour for each plan.** Regular is marigold and Direct is blue in every chart, and the top of the page
 wears the colour of the plan it is about, so it changes from one to the other when a plan is ready. The pair

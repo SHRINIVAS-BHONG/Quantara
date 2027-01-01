@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { useApi, type FundDetail } from "../api";
 import { LineChart } from "../charts";
 import { month, percent, rupees, rupeesRound } from "../format";
 import { FundFinder } from "../FundFinder";
-import { Running } from "../ui";
+import { addHolding } from "../project";
+import { Problem, Running } from "../ui";
 
 const INVESTED = 1_000_000;
 /** Large, well-known funds, by their AMFI code. */
@@ -18,6 +20,7 @@ const KNOWN: [id: number, name: string][] = [
 export function Twin() {
   const [id, setId] = useState(KNOWN[0]![0]);
   const [at, setAt] = useState<number | null>(null);
+  const go = useNavigate();
   const fund = useApi<FundDetail>(`/api/funds/${id}`);
   const both = (fund.data?.growth ?? []).flatMap((g) => (g.direct != null && g.regular != null ? [{ month: g.month, direct: g.direct, regular: g.regular }] : []));
   const [first] = both;
@@ -33,10 +36,10 @@ export function Twin() {
             <button key={known} aria-pressed={known === id} onClick={() => setId(known)}>{name}</button>
           ))}
         </div>
-        <FundFinder label="Compare your own fund" placeholder="Or search for your fund" onPick={(f) => setId(f.fund_id)} />
+        <FundFinder label="Compare your own fund" placeholder="Or type the name of your fund" onPick={(f) => setId(f.fund_id)} />
       </div>
       {fund.error ? (
-        <p className="notice" role="alert">{fund.error}</p>
+        <Problem>{fund.error}</Problem>
       ) : !fund.data ? (
         <p className="dim twin-wait">Loading real prices…</p>
       ) : !first || !now || both.length < 13 ? (
@@ -65,6 +68,7 @@ export function Twin() {
           <p className="dim small">
             Same shares, same manager{fund.data.commission != null && `. The gap was only ${percent(fund.data.commission, 2)} a year lately, but it compounds`}. Official month-end prices from AMFI.
           </p>
+          <button className="mine" onClick={() => { addHolding(id); void go("/estimate"); }}>Try this fund with my own amounts</button>
         </div>
       )}
     </section>

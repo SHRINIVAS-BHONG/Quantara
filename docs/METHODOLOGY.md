@@ -22,6 +22,10 @@ For each fund, the compounded yearly gap between the Direct and Regular plans ov
 which both have a return, with at least 12. This is a measurement, not a model. It covers everything
 charged to one plan and not the other, which in practice is distributor commission.
 
+**Is it steady enough to plan on?** Across 356 funds, commission over the last 36 months was compared with the 36
+months before. Half moved by less than 0.14 points and nine in ten by less than 0.43. The typical fund went
+from 1.21% to 1.11%, so a plan built on today's figure is more likely to overstate the saving than understate it.
+
 Rupee projections apply that gap to a growth rate the reader chooses. They are arithmetic, not forecasts.
 
 ## The switch plan
@@ -111,6 +115,14 @@ have been bought at the time.
    blocks, using the same months for every fund because managers who hold the same shares get lucky
    together. The method then finds 0.1 skilled funds on average.
 
+5. **What it misses.** One fund in ten is given a true edge inside those same luck-only histories. The method
+   finds 14% of managers who are 3% a year ahead, 58% at 5% and 90% at 8%. About 4% of those it names are wrong,
+   within the 5% it promises.
+
+So "0 of 331 Regular plans" means none could be shown to have skill, not that none has it. Before the
+false-discovery step, 30 Regular plans have a t-statistic above 2 where luck alone gives about 6. Some are
+probably skilled, and the data cannot say which.
+
 The average across funds is tested as a single series, because funds share a market and are not
 independent results.
 
@@ -118,7 +130,22 @@ independent results.
 
 At the end of each year from 2009 to 2024, funds with 36 months of history are ranked within their
 category, and the top fifth is held for twelve months. Only earlier returns are used. If a fund closes, its
-category's average is earned from then on. Ranges come from resampling whole years.
+category's average is earned from then on. Whole years are the unit, because funds
+in one year share a market. With only 16 of them, ranges use Student's t, since resampling gives ranges that
+are too narrow. They are widened (Bonferroni) so that all four strategies hold together at 95%.
+
+## Checks before publishing
+
+A build is published only if it passes every check in `src/quantara/analytics/gates.py`. Otherwise the last good
+snapshot stays live. The checks cover the number of plans from month to month, how many returns were removed,
+commissions against SEBI's base limit on charges, the luck test, and changes since the last build. Commission is
+also worked out a second way, from four prices per fund instead of 36 monthly returns. All 409 funds with
+prices at both ends agree to 0.01 points.
+
+`quantara verify` rebuilds from the raw files and compares a hash of every published value. `quantara audit`
+downloads random past months again. On 31 December 2026, 18 of 44,581 prices in five months had been changed by
+the source since they were first downloaded, so its history is not fixed. Stored files are kept as they were,
+because published numbers rest on them.
 
 ## Limits
 

@@ -18,6 +18,7 @@ jobs:
       - run: uv run ruff check src tests scripts
       - run: uv run ruff format --check src tests scripts
       - run: uv run mypy
+      - run: uv export --no-dev --no-emit-project --quiet --output-file requirements.txt && uvx pip-audit --requirement requirements.txt --disable-pip
       - run: uv run pytest --cov=quantara --cov-report=term --cov-fail-under=85
 
   frontend:
@@ -35,10 +36,20 @@ jobs:
           uv run quantara openapi > frontend/openapi.json
           npm --prefix frontend run types
           git diff --exit-code frontend/openapi.json frontend/src/schema.d.ts
+      - run: npm audit --omit=dev
+        working-directory: frontend
       - run: npm test
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: An open statement cannot reach the network
+        env: { QUANTARA_DATA_DIR: demo, PYTHONPATH: tests }
+        run: |
+          uv run python -c "from pathlib import Path; from synthetic import Industry; Industry().write(Path('demo/nav'), Path('demo/names.json.gz'))"
+          uv run quantara build
+          uv run quantara serve &
+          curl --silent --fail --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/healthz
+          node scripts/check_privacy.mjs http://127.0.0.1:8000 google-chrome
 
   image:
     runs-on: ubuntu-latest

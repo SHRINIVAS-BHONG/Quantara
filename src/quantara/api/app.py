@@ -30,6 +30,17 @@ POLICY = (
 )
 
 
+# The PDF reader is a worker, which does not inherit the page's policy. Its own allows no network.
+WORKER_POLICY = "default-src 'none'; script-src 'self'; connect-src 'none'"
+HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+}
+
+
 def get_db(request: Request) -> Snapshot:
     db: Snapshot = request.app.state.db
     return db
@@ -79,6 +90,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.headers["Cache-Control"] = "no-cache"  # Cache, but always revalidate.
         return response
 
+    @app.middleware("http")
+    async def protect(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.update(HEADERS)
+        if request.url.path.startswith("/assets/"):
+            response.headers["Content-Security-Policy"] = WORKER_POLICY
+        return response
+
     @app.get("/healthz")
     def health(db: Db) -> dict[str, str]:
         return {"status": "ok", "snapshot": db.version}
@@ -91,6 +112,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/evidence", response_model=schemas.Evidence)
     def evidence(db: Db) -> Any:
         return db.report("evidence")
+
+    @app.get("/api/sources", response_model=list[schemas.SourceFile])
+    def sources(db: Db) -> list[dict[str, Any]]:
+        """The raw files behind this snapshot, so anyone can check they have the same ones."""
+        return db.query("SELECT file, bytes, sha256 FROM sources ORDER BY file")
 
     @app.get("/api/funds", response_model=schemas.FundPage)
     def funds(

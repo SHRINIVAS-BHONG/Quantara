@@ -43,6 +43,12 @@ export function load(storage: Pick<Storage, "getItem"> = localStorage): Holding[
   }
 }
 
+/** Adds a fund to what the cost page will show, unless it is there already. */
+export function addHolding(id: number): void {
+  const held = load();
+  if (!held.some((h) => h.id === id)) save([...held, { id, plan: "regular", value: 0, monthly: 5000 }]);
+}
+
 export function save(holdings: Holding[], storage: Pick<Storage, "setItem"> = localStorage) {
   try {
     storage.setItem(KEY, JSON.stringify(holdings));

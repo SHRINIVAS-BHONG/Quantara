@@ -1,12 +1,14 @@
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { calendarFile, download, reminders } from "../calendar";
 import { LineChart } from "../charts";
 import { count, day, daysBetween, percent, rupees, rupeesRound, today as todayHere, units } from "../format";
+import { Parts, usePart, Way } from "../guide";
 import { useKept } from "../kept";
 import { advise, taxOf, type Kind, type Step } from "../planner";
 import type { Person, Position } from "../portfolio";
 import { commissionCost } from "../project";
+import { tryToSend, type Attempt } from "../seal";
 import type { Statement } from "../statement";
 import { TAX, taxYear } from "../tax";
 import { Copy, Hero, Running, Slider } from "../ui";
@@ -69,7 +71,7 @@ function StepTable({ step, holdings }: { step: Step; holdings: Position[] }) {
 }
 
 /** What to do first, and how long there is to do it. */
-function Next({ step, today, yearEnd, names }: { step: Step; today: string; yearEnd: string; names: string[] }) {
+function Next({ step, today, yearEnd, names, onSteps }: { step: Step; today: string; yearEnd: string; names: string[]; onSteps: () => void }) {
   const now = step.day === today;
   const left = daysBetween(today, now ? yearEnd : step.day);
   return (
@@ -89,8 +91,41 @@ function Next({ step, today, yearEnd, names }: { step: Step; today: string; year
             ? "This uses your tax-free allowance for the year. What is left of it on 31 March is lost."
             : "None of these units has a gain to tax."}
       </p>
-      <a className="button" href="#steps">See every step</a>
+      <Link className="button" to="?part=steps" onClick={onSteps}>See every step</Link>
     </aside>
+  );
+}
+
+/** Lets anyone check the promise instead of believing it. */
+function Sealed({ onClose }: { onClose: () => void }) {
+  const [attempts, setAttempts] = useState<Attempt[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const held = attempts?.every((a) => a.blocked);
+  return (
+    <section className="proof no-print">
+      <div>
+        <h2>This tab is cut off from the internet</h2>
+        <p className="sub">Your browser refuses every request this page tries to make, even to this site. That is why some links open in a new tab.</p>
+        <p className="sub">Closing the statement ends this and wipes it from memory.</p>
+        <p className="actions" style={{ marginTop: 18 }}><button onClick={onClose}>Close and forget this statement</button></p>
+      </div>
+      <div>
+        <h3>Test it yourself</h3>
+        <p className="sub" style={{ marginBottom: 16 }}>This makes the page try to contact its own server in four ways. It sends only the word "test", and each try should be blocked.</p>
+        <button disabled={busy} onClick={() => { setBusy(true); void tryToSend().then((found) => { setAttempts(found); setBusy(false); }); }}>
+          {busy ? "Trying…" : "Try to send something out"}
+        </button>
+        <div role="status">
+          {attempts && (
+            <>
+              <p className="sealed-result"><strong>{held ? "Your browser blocked every attempt" : "Not every attempt was reported as blocked"}</strong></p>
+              <ul className="plain">{attempts.map((a) => <li key={a.way}>{a.way}: {a.blocked ? "blocked" : "no block reported"}</li>)}</ul>
+              {!held && <p className="small">Close the statement if you did not expect this.</p>}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -141,6 +176,15 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
   const wrong = statement.schemes.filter((s) => !s.addsUp).length;
   const order = advice ? steps.map((s) => advice.days.indexOf(s.day)) : [];
 
+  const parts = [
+    ...(plan ? [{ id: "steps", name: "What to do" }, { id: "options", name: "Options" }] : []),
+    { id: "funds", name: "Your funds" },
+    { id: "privacy", name: "Privacy" },
+  ];
+  const at = usePart(parts.map((p) => p.id));
+  const body = useRef<HTMLDivElement>(null);
+  const toSteps = () => body.current?.scrollIntoView?.({ behavior: "smooth" });
+
   const show = (date: string) => {
     setPicked(date);
     document.getElementById(`step-${date}`)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -149,12 +193,13 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
   return (
     <>
       <Hero field="direct">
+        <Way at={3} />
         <div className={plan && steps.length ? "opening verdict-row" : "opening alone"}>
           <div>
             <p className="small no-print">
-              {sample ? "Sample statement for a made-up investor, with real funds and prices" : `Statement up to ${day(statement.to)}`}
+              {sample ? "An example: a made-up investor, with real funds and prices" : `Statement up to ${day(statement.to)}`}
               {" · "}
-              <button className="link" onClick={onClose}>Use another statement</button>
+              <button className="link" onClick={onClose}>Close this statement</button>
             </p>
             <h1>
               {!advice
@@ -180,10 +225,12 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
               </dl>
             )}
           </div>
-          {plan && steps[0] && <Next step={steps[0]} today={today} yearEnd={yearEnd} names={names} />}
+          {plan && steps[0] && <Next step={steps[0]} today={today} yearEnd={yearEnd} names={names} onSteps={toSteps} />}
         </div>
       </Hero>
 
+      <div className="body" ref={body}>
+      <Parts label="Parts of your plan" parts={parts} at={at} />
       <div className="shell stack">
         {people.length > 1 && (
           <div className="filters no-print">
@@ -199,9 +246,10 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
 
         {advice && plan && (
           <>
+            {at === "options" && (
             <section className="no-print">
-              <h2>How much tax is worth paying?</h2>
-              <p className="sub">Tax paid now is certain. The commission it saves depends on how long you stay and how much your funds grow. Move the sliders to see.</p>
+              <h2>Compare your options</h2>
+              <p className="sub">Switching faster saves more commission but can mean paying tax. Set how long you will stay invested, then pick an option. The steps follow your choice.</p>
               <div className="sliders">
                 <Slider label="Years until you need the money" value={years} min={1} max={30} say={(v) => `${v} ${v === 1 ? "year" : "years"}`} onChange={setYears} />
                 <Slider label="Growth a year, before commission" value={growth} min={0} max={20} say={(v) => `${v}%`} onChange={setGrowth} />
@@ -213,7 +261,7 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
               </div>
               <div className="weigh">
                 <fieldset>
-                  <legend className="small dim">Choose a plan</legend>
+                  <legend className="small dim">How to switch</legend>
                   {advice.choices.map((c) => (
                     <label key={c.kind} className={c === plan ? "choice on" : "choice"}>
                       <input type="radio" name="choice" checked={c === plan} onChange={() => { setChosen(c.kind); setPicked(null); }} />
@@ -250,9 +298,10 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
                   <p className="dim small">After all tax. If you do nothing you would have {rupees(advice.stay)} after {settings.years} {settings.years === 1 ? "year" : "years"}, and {rupees(plan.final)} with this plan.</p>
                 </div>
               </div>
+              <p className="actions" style={{ marginTop: 36 }}><Link className="button" to="?part=steps">See the steps for this option</Link></p>
             </section>
-
-            <section className="sheet" id="steps">
+            )}
+            <section className={at === "steps" ? "sheet" : "sheet paper-only"} id="steps">
               <div className="sheet-head">
                 <h2>What to do</h2>
                 <div className="actions no-print">
@@ -263,12 +312,10 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
               <p className="dim small">
                 {person.name && `${person.name}. `}Made on {day(today)} from a statement up to {day(statement.to)}, using tax rates for {TAX.year}.
               </p>
-              {steps.length > 0 && (
-                <div className="no-print">
-                  <Journey path={plan.path} steps={steps} picked={picked} onPick={show} />
-                  <p className="dim small">Your money on each switch date, before the tax due when you sell. Pick a year to see its step.</p>
-                </div>
-              )}
+              <p className="chosen no-print">
+                <span>Option in use: <strong>{advice.choices.length === 1 ? "switch, with no tax" : CHOICES[plan.kind]}</strong>, for {settings.years} {settings.years === 1 ? "year" : "years"} at {settings.growth}% growth a year.</span>
+                <Link to="?part=options">Change the option</Link>
+              </p>
               <ol className="todo">
                 {sips.length > 0 && (
                   <li>
@@ -311,9 +358,41 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
                 <li>There is no exit load between two plans of the same fund. The switch still counts as a sale, so it goes in your tax return.</li>
                 <li>Commission pays for your distributor's advice. If you value it, weigh that against the amount above.</li>
               </ul>
+              {at === "steps" && steps.length > 0 && (
+                <div className="no-print over-time">
+                  <h3>Your money over the years</h3>
+                  <Journey path={plan.path} steps={steps} picked={picked} onPick={show} />
+                  <p className="dim small">What you hold on each switch date, before the tax due when you sell. Pick a year to see its step.</p>
+                </div>
+              )}
             </section>
-
-            {steps.length > 0 && (
+          </>
+        )}
+        {at === "funds" && (
+        <section className="no-print">
+          <h2>Everything on the statement</h2>
+          <p className="sub">{planned.length} of {person.positions.length} {person.positions.length === 1 ? "holding is" : "holdings are"} in Regular plans this can plan for. Fund names open in a new tab.</p>
+          <div className="scroll" style={{ marginTop: 16 }}>
+            <table className="cards">
+              <thead><tr><th>Fund</th><th>Plan</th><th className="num">Value</th><th className="num">Commission a year</th><th>Included?</th></tr></thead>
+              <tbody>
+                {person.positions.map((p) => (
+                  <tr key={p.key}>
+                    <td className="name">{p.fundId ? <Link to={`/funds/${p.fundId}`} target="_blank">{p.name}</Link> : p.name}</td>
+                    <td data-label="Plan">
+                      {p.plan === "regular" ? <><i className="dot regular" />Regular</> : p.plan === "direct" ? <><i className="dot direct" />Direct</> : <span className="dim">Unknown</span>}
+                    </td>
+                    <td className="num" data-label="Value">{p.value == null ? "Unknown" : rupees(p.value)}</td>
+                    <td className="num" data-label="Commission a year">{p.plan === "direct" ? "None" : p.commission != null && p.value != null ? rupees(p.value * p.commission) : <span className="dim">Unknown</span>}</td>
+                    <td data-label="Included?">{p.holding ? "Yes" : p.plan === "direct" && p.fundId ? "Already Direct" : <span className="dim">No. {p.why}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        )}
+            {at === "funds" && plan && advice && steps.length > 0 && (
               <section className="no-print">
                 <h2>Why these units?</h2>
                 <p className="sub">
@@ -332,36 +411,15 @@ export function Result({ loaded, onClose }: { loaded: Loaded; onClose: () => voi
                 </div>
               </section>
             )}
-          </>
-        )}
+        {at === "privacy" && <Sealed onClose={onClose} />}
 
-        <section className="no-print">
-          <h2>Everything on the statement</h2>
-          <div className="scroll" style={{ marginTop: 16 }}>
-            <table className="cards">
-              <thead><tr><th>Fund</th><th>Plan</th><th className="num">Value</th><th className="num">Commission a year</th><th>In this plan?</th></tr></thead>
-              <tbody>
-                {person.positions.map((p) => (
-                  <tr key={p.key}>
-                    <td className="name">{p.fundId ? <Link to={`/funds/${p.fundId}`} target="_blank">{p.name}</Link> : p.name}</td>
-                    <td data-label="Plan">
-                      {p.plan === "regular" ? <><i className="dot regular" />Regular</> : p.plan === "direct" ? <><i className="dot direct" />Direct</> : <span className="dim">Unknown</span>}
-                    </td>
-                    <td className="num" data-label="Value">{p.value == null ? "Unknown" : rupees(p.value)}</td>
-                    <td className="num" data-label="Commission a year">{p.plan === "direct" ? "None" : p.commission != null && p.value != null ? rupees(p.value * p.commission) : <span className="dim">Unknown</span>}</td>
-                    <td data-label="In this plan?">{p.holding ? "Yes" : p.plan === "direct" && p.fundId ? "Already Direct" : <span className="dim">No. {p.why}</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
 
         <p className="dim small">
           This is arithmetic on your own statement, not financial or tax advice. Growth is your assumption, and every fund is given the same.
           Tax uses {percent(TAX.long / 1.04, 1)} on long-term gains above ₹{count(TAX.allowance)} a year and {percent(TAX.short / 1.04)} on short-term gains, plus 4% cess, without surcharge.
           Budgets can change this. <Link to="/evidence">How the commission was measured</Link>
         </p>
+      </div>
       </div>
     </>
   );
